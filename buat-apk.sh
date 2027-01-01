@@ -19,11 +19,10 @@ for url in \
 do
   f="${url##*/}"
   curl -fsSL --retry 3 "$url" -o "$A/assets/$f"
-  sed -i "s|$url|$f|g" "$A/assets/index.html"
 done
 
 # Khusus APK: resolusi 3D di menu diturunkan supaya lebih ringan, saat bertempur tetap seperti asli
-cat >> "$A/assets/index.html" <<'H'
+cat > "$A/assets/tambahan.html" <<'H'
 <style>#menu svg, #mpbtn svg, #chatfab svg { filter: none !important }</style>
 <script>
 setInterval(() => {
@@ -34,7 +33,7 @@ setInterval(() => {
 H
 
 # Layar loading: baru hilang setelah gambar stabil (paling cepat 3 detik, paling lama 15 detik)
-cat > "$P/loading.html" <<'H'
+cat > "$A/assets/loading.html" <<'H'
 <style>#muat{visibility:visible!important}</style>
 <div id="muat" style="position:fixed;inset:0;z-index:2147483647;background:#020618;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font:600 20px sans-serif;letter-spacing:.3em;transition:opacity .4s">
 DUA BUMI<div style="margin-top:22px;width:220px;height:5px;background:#ffffff22"><div id="muatbar" style="width:0;height:100%;background:#e8762c"></div></div>
@@ -55,14 +54,6 @@ DUA BUMI<div style="margin-top:22px;width:220px;height:5px;background:#ffffff22"
 })();
 </script>
 H
-python3 - "$A/assets/index.html" "$P/loading.html" <<'PY'
-import re, sys
-halaman, muat = (open(f, encoding='utf-8').read() for f in sys.argv[1:])
-halaman, n = re.subn(r'<body[^>]*>', lambda m: m.group(0) + muat, halaman, count=1)
-if not n: sys.exit('tag <body> tidak ditemukan')
-open(sys.argv[1], 'w', encoding='utf-8').write(halaman)
-PY
-
 cat > "$P/settings.gradle" <<'G'
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
 dependencyResolutionManagement { repositories { google(); mavenCentral() } }
@@ -121,6 +112,7 @@ package id.jsjetak.orbit;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -130,10 +122,14 @@ import android.view.WindowManager;
 import android.webkit.*;
 import android.widget.FrameLayout;
 import android.widget.Toast;
-import java.io.IOException;
+import java.io.*;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
+    // Game terbaru diambil dari GitHub Pages milik repo ini
+    private static final String SUMBER = "https://jsjetaksindangwangi.github.io/pertempuran-orbit/";
     private WebView web;
     private ValueCallback<Uri[]> pilihFile;
     private long tekanKembali;
@@ -161,9 +157,15 @@ public class MainActivity extends Activity {
                         : p.endsWith(".json") ? "application/json"
                         : p.endsWith(".png") ? "image/png" : "application/octet-stream";
                 try {
+                    if (p.equals("index.html")) return new WebResourceResponse(mime, "UTF-8", halamanGame());
                     return new WebResourceResponse(mime, "UTF-8", getAssets().open(p));
                 } catch (IOException e) {
-                    return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, null);
+                    // file baru yang belum ada di dalam APK diambil langsung dari GitHub Pages
+                    try {
+                        return new WebResourceResponse(mime, "UTF-8", sambung(SUMBER + u.getEncodedPath().substring(1)).getInputStream());
+                    } catch (IOException x) {
+                        return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, null);
+                    }
                 }
             }
 
@@ -223,6 +225,64 @@ public class MainActivity extends Activity {
             pilihFile.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
             pilihFile = null;
         }
+    }
+
+    private static HttpURLConnection sambung(String alamat) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(alamat).openConnection();
+        c.setConnectTimeout(5000);
+        c.setReadTimeout(6000);
+        return c;
+    }
+
+    private static byte[] baca(InputStream in, long batas) throws IOException {
+        try (InputStream i = in; ByteArrayOutputStream o = new ByteArrayOutputStream()) {
+            byte[] b = new byte[65536];
+            for (int n; (n = i.read(b)) > 0; ) {
+                if (System.currentTimeMillis() > batas) throw new IOException("terlalu lama");
+                o.write(b, 0, n);
+            }
+            return o.toByteArray();
+        }
+    }
+
+    // Versi terbaru dari internet; kalau gagal pakai simpanan terakhir; kalau belum ada pakai bawaan APK
+    private InputStream halamanGame() throws IOException {
+        File simpanan = new File(getFilesDir(), "index.html");
+        SharedPreferences catatan = getSharedPreferences("update", MODE_PRIVATE);
+        try {
+            HttpURLConnection c = sambung(SUMBER + "index.html");
+            c.setUseCaches(false);
+            String tanda = catatan.getString("etag", null);
+            if (tanda != null && simpanan.exists()) c.setRequestProperty("If-None-Match", tanda);
+            if (c.getResponseCode() == 200) {
+                byte[] isi = baca(c.getInputStream(), System.currentTimeMillis() + 15000);
+                if (new String(isi, "UTF-8").trim().endsWith("</html>")) {
+                    File sementara = new File(getFilesDir(), "index.baru");
+                    try (OutputStream o = new FileOutputStream(sementara)) { o.write(isi); }
+                    if (sementara.renameTo(simpanan)) catatan.edit().putString("etag", c.getHeaderField("ETag")).apply();
+                }
+            }
+        } catch (IOException e) {
+            // tidak ada internet: lanjut dengan simpanan
+        }
+        InputStream sumber = simpanan.exists() ? new FileInputStream(simpanan) : getAssets().open("index.html");
+        String html = rakit(new String(baca(sumber, Long.MAX_VALUE), "UTF-8"),
+                new String(baca(getAssets().open("loading.html"), Long.MAX_VALUE), "UTF-8"),
+                new String(baca(getAssets().open("tambahan.html"), Long.MAX_VALUE), "UTF-8"));
+        return new ByteArrayInputStream(html.getBytes("UTF-8"));
+    }
+
+    // Pasang pustaka lokal, layar loading, dan perbaikan lobby ke halaman game
+    static String rakit(String html, String loading, String tambahan) {
+        for (String alamat : new String[] {
+                "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js",
+                "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js",
+                "https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"})
+            html = html.replace(alamat, alamat.substring(alamat.lastIndexOf('/') + 1));
+        int body = html.indexOf("<body");
+        int akhir = body < 0 ? -1 : html.indexOf('>', body);
+        if (akhir >= 0) html = html.substring(0, akhir + 1) + loading + html.substring(akhir + 1);
+        return html + tambahan;
     }
 
     private void layarPenuh() {
