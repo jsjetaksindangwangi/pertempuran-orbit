@@ -8,7 +8,7 @@ rm -rf "$P"
 mkdir -p "$A/java/id/jsjetak/orbit" "$A/res/drawable-nodpi" "$A/assets"
 
 # File game
-cp index.html manifest.json icon-192.png icon-512.png "$A/assets/"
+cp index.html manifest.json icon-192.png icon-512.png latar-lobi.jpg "$A/assets/"
 cp icon-512.png "$A/res/drawable-nodpi/icon.png"
 
 # Simpan pustaka di dalam APK supaya tidak perlu diunduh saat game dibuka
@@ -149,7 +149,7 @@ public class MainActivity extends Activity {
                 String mime = p.endsWith(".html") ? "text/html"
                         : p.endsWith(".js") ? "application/javascript"
                         : p.endsWith(".json") ? "application/json"
-                        : p.endsWith(".png") ? "image/png" : "application/octet-stream";
+                        : p.endsWith(".png") ? "image/png" : p.endsWith(".jpg") ? "image/jpeg" : "application/octet-stream";
                 try {
                     if (p.equals("index.html")) return new WebResourceResponse(mime, "UTF-8", halamanGame());
                     return new WebResourceResponse(mime, "UTF-8", getAssets().open(p));
