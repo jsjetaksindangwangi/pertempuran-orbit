@@ -1,0 +1,93 @@
+name: Buat APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Siapkan proyek Android
+        run: |
+          set -e
+          P=android/app/src/main
+          mkdir -p $P/assets $P/res/mipmap-xxxhdpi $P/java/id/orbit
+          cp index.html $P/assets/
+          cp icon-512.png $P/res/mipmap-xxxhdpi/ic_launcher.png
+          # simpan pustaka game di dalam APK
+          for u in $(grep -oE 'https://(cdnjs\.cloudflare\.com|www\.gstatic\.com)/[^"]+\.js' index.html | sort -u); do
+            f=$(basename $u); curl -fsSL "$u" -o $P/assets/$f
+            sed -i "s#$u#$f#g" $P/assets/index.html
+          done
+          cat > android/settings.gradle <<'X'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          X
+          echo 'android.useAndroidX=true' > android/gradle.properties
+          cat > android/app/build.gradle <<X plugins { id 'com.android.application' version '8.5.2' } android { namespace 'id.orbit' compileSdk 34 defaultConfig { applicationId 'id.jetak.pertempuranorbit'; minSdk 24; targetSdk 34; versionCode ${GITHUB_RUN_NUMBER}; versionName '1.${GITHUB_RUN_NUMBER}' } } dependencies { implementation 'androidx.webkit:webkit:1.11.0' } X
+          cat > $P/AndroidManifest.xml <<'X'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <application android:label="Pertempuran Orbit" android:icon="@mipmap/ic_launcher" android:hardwareAccelerated="true">
+              <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="sensorLandscape"
+                android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
+                android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          X
+          cat > $P/java/id/orbit/MainActivity.java <<'X'
+          package id.orbit;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.view.View;
+          import android.view.WindowManager;
+          import android.webkit.*;
+          import androidx.webkit.WebViewAssetLoader;
+          public class MainActivity extends Activity {
+            private WebView web;
+            @Override protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+              web = new WebView(this);
+              WebSettings s = web.getSettings();
+              s.setJavaScriptEnabled(true);
+              s.setDomStorageEnabled(true);
+              s.setMediaPlaybackRequiresUserGesture(false);
+              final WebViewAssetLoader aset = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
+              web.setWebViewClient(new WebViewClient() {
+                @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                  return aset.shouldInterceptRequest(r.getUrl());
+                }
+              });
+              web.setWebChromeClient(new WebChromeClient());
+              setContentView(web);
+              web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+            }
+            @Override public void onWindowFocusChanged(boolean f) {
+              super.onWindowFocusChanged(f);
+              if (f) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+            }
+            @Override protected void onPause() { super.onPause(); web.onPause(); }
+            @Override protected void onResume() { super.onResume(); web.onResume(); }
+          }
+          X
+      - name: Rakit APK
+        run: |
+          gradle -p android assembleDebug --no-daemon
+          cp android/app/build/outputs/apk/debug/app-debug.apk PertempuranOrbit.apk
+      - name: Terbitkan APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v1.${GITHUB_RUN_NUMBER}" PertempuranOrbit.apk --title "Pertempuran Orbit 1.${GITHUB_RUN_NUMBER}" --notes "APK Android"
