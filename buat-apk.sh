@@ -35,14 +35,16 @@ H
 
 # Layar loading: baru hilang setelah gambar stabil (paling cepat 3 detik, paling lama 15 detik)
 cat > "$P/loading.html" <<'H'
+<style>#muat{visibility:visible!important}</style>
 <div id="muat" style="position:fixed;inset:0;z-index:2147483647;background:#020618;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font:600 20px sans-serif;letter-spacing:.3em;transition:opacity .4s">
 DUA BUMI<div style="margin-top:22px;width:220px;height:5px;background:#ffffff22"><div id="muatbar" style="width:0;height:100%;background:#e8762c"></div></div>
 <div style="margin-top:14px;font-size:12px;opacity:.6">MEMUAT...</div></div>
 <script>
 (() => {
-  const el = document.getElementById('muat'), bar = document.getElementById('muatbar'), mulai = performance.now();
-  let lalu = mulai, lancar = 0;
+  const el = document.getElementById('muat'), bar = document.getElementById('muatbar');
+  let mulai = 0, lalu = 0, lancar = 0;
   requestAnimationFrame(function cek(kini) {
+    if (!mulai) mulai = lalu = kini; // waktu dihitung sejak layar loading benar-benar tampil
     const lama = kini - mulai;
     lancar = kini - lalu < 40 ? lancar + 1 : 0; lalu = kini;
     bar.style.width = Math.min(95, lama / 60) + '%';
