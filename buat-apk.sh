@@ -21,15 +21,9 @@ do
   curl -fsSL --retry 3 "$url" -o "$A/assets/$f"
 done
 
-# Khusus APK: resolusi 3D di menu diturunkan supaya lebih ringan, saat bertempur tetap seperti asli
+# Tambahan khusus APK di akhir halaman (saat ini kosong: resolusi mengikuti game asli)
 cat > "$A/assets/tambahan.html" <<'H'
-<style>#menu svg, #mpbtn svg, #chatfab svg { filter: none !important }</style>
-<script>
-setInterval(() => {
-  const mau = document.body.classList.contains('menu') ? Math.min(maxPR, 1) : maxPR * .99;
-  if (Math.abs(renderer.getPixelRatio() - mau) > .01) renderer.setPixelRatio(mau);
-}, 300);
-</script>
+<!-- apk -->
 H
 
 # Layar loading: baru hilang setelah gambar stabil (paling cepat 3 detik, paling lama 15 detik)
