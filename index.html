@@ -3795,6 +3795,68 @@ latar.renderOrder = -10; latar.frustumCulled = false; latar.onBeforeRender = () 
 [...stage.children].filter(o => o !== body).forEach(o => stage.remove(o));
 stage.add(latar);
 
+// ---- pesawat lobi: besar, melayang di atas lingkaran lantai, dilihat dari samping depan ----
+const bayang = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+  r.addColorStop(0, 'rgba(0,0,0,.7)'); r.addColorStop(.55, 'rgba(0,0,0,.4)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, depthTest: false }));
+  m.renderOrder = -9; m.visible = false; stage.add(m); return m; // digambar tepat di atas latar, di bawah pesawat
+})();
+const YAW = THREE.MathUtils.degToRad(165);
+let pas = null, kunci = '';
+// titik-titik kotak pembatas semua bagian pesawat, dalam koordinat pesawat
+function titikPesawat() {
+  body.updateMatrixWorld(true);
+  const balik = new THREE.Matrix4().copy(body.matrixWorld).invert(), m = new THREE.Matrix4(), hasil = [];
+  body.traverseVisible(o => {
+    if (!o.isMesh || (o.material && o.material.blending === THREE.AdditiveBlending)) return;
+    const q = o.geometry.attributes.position; if (!q) return;
+    m.multiplyMatrices(balik, o.matrixWorld);
+    // titik sebenarnya (bukan kotak pembatas) supaya telapak kaki pas di lantai
+    for (let i = 0, lompat = Math.max(1, q.count / 600 | 0); i < q.count; i += lompat) hasil.push(new THREE.Vector3().fromBufferAttribute(q, i).applyMatrix4(m));
+  });
+  return hasil;
+}
+// cari ukuran dan posisi: sebesar mungkin, tengahnya tepat di atas lingkaran lantai
+function ukur() {
+  const t = titikPesawat(); if (!t.length) return null;
+  const kotak = new THREE.Box3().setFromPoints(t), pusat = kotak.getCenter(new THREE.Vector3()), ukuran = kotak.getSize(new THREE.Vector3());
+  t.forEach(q => q.sub(pusat));
+  const putar = new THREE.Matrix4().makeRotationY(YAW), v = new THREE.Vector3(), pos = new THREE.Vector3(0, 0, 0);
+  const kanan = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), atas = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+  const tegak = cam.aspect < 1, lebar = tegak ? 1.9 : 1.34, tinggi = tegak ? .8 : 1.16, tengah = tegak ? -.05 : -.08;
+  const batas = 17 * stat.zoom / Math.max(ukuran.x, ukuran.z); // supaya hidung tidak menabrak kamera
+  let s = 1, x0, x1, y0, y1;
+  const proyek = () => {
+    x0 = y0 = 1e9; x1 = y1 = -1e9;
+    for (const q of t) { v.copy(q).multiplyScalar(s).applyMatrix4(putar).add(pos).add(stage.position).project(cam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+  };
+  const setengah = () => cam.position.distanceTo(v.copy(stage.position).add(pos)) * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) / cam.zoom;
+  for (let n = 0; n < 16; n++) {
+    proyek(); s = Math.min(batas, s * Math.min(lebar / (x1 - x0), tinggi / (y1 - y0)));
+    proyek();
+    const h = setengah();
+    pos.addScaledVector(kanan, -(x0 + x1) / 2 * h * cam.aspect).addScaledVector(atas, (tengah - (y0 + y1) / 2) * h);
+  }
+  proyek();
+  // bayangan di tengah lingkaran lantai
+  const lantai = new THREE.Vector3(0, -.76, .5).unproject(cam).sub(cam.position).setLength(cam.position.distanceTo(v.copy(stage.position).add(pos))).add(cam.position).sub(stage.position);
+  const h = cam.position.distanceTo(v.copy(stage.position).add(lantai)) * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) / cam.zoom;
+  return { s, pos, pusat, lantai, lebarBayang: Math.min(1.3, x1 - x0) * .85 * h * cam.aspect, tinggiBayang: .22 * h };
+}
+function parkir() {
+  const tanda = body.children.map(o => o.id).join() + '|' + cam.aspect.toFixed(3) + '|' + stat.zoom;
+  body.scale.set(1, 1, 1); body.position.set(0, 0, 0); body.rotation.set(0, 0, 0);
+  animateShip(0, 0, 0, .35);
+  if (tanda !== kunci) { pas = ukur(); if (pas) kunci = tanda; }
+  if (!pas) return;
+  body.rotation.set(0, YAW, 0); body.scale.setScalar(pas.s);
+  body.position.copy(pas.pusat).multiplyScalar(-pas.s).applyAxisAngle(new THREE.Vector3(0, 1, 0), YAW).add(pas.pos);
+  body.position.y += Math.sin(time * 1.4) * .15; // mengambang pelan
+  bayang.position.copy(pas.lantai); bayang.scale.set(pas.lebarBayang, pas.tinggiBayang, 1);
+  bayang.visible = true;
+}
+
 // di lobi hanya panggung yang digambar; benda arena disembunyikan sesaat
 const asli = renderer.render.bind(renderer);
 renderer.render = (sc, k) => {
@@ -3804,8 +3866,13 @@ renderer.render = (sc, k) => {
   cam.lookAt(stage.position.x - .3, stage.position.y - .2, stage.position.z - 1);
   const sembunyi = scene.children.filter(o => o.visible && o !== stage && !o.isLight);
   sembunyi.forEach(o => o.visible = false);
+  const fov = cam.fov; cam.fov = 40; cam.updateProjectionMatrix(); // lensa lebih panjang: pesawat besar tanpa distorsi
+  cam.updateMatrixWorld(); parkir();
   asli(sc, k);
   sembunyi.forEach(o => o.visible = true);
+  cam.fov = fov; cam.updateProjectionMatrix();
+  // kembalikan ukuran supaya pertempuran dan hangar tidak ikut berubah
+  bayang.visible = false; body.scale.set(1, 1, 1); body.position.set(0, 0, 0); body.rotation.set(0, 0, 0);
 };
 const css = document.createElement('style');
 css.textContent = 'body #menu:not(.hg):not(.gc):not(.pf){background:linear-gradient(90deg,#02061866,#0000 30%,#0000 72%,#02061866)!important}';
