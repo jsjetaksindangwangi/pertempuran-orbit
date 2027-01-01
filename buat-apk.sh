@@ -24,9 +24,10 @@ done
 
 # Khusus APK: resolusi 3D di menu diturunkan supaya lebih ringan, saat bertempur tetap seperti asli
 cat >> "$A/assets/index.html" <<'H'
+<style>#menu svg, #mpbtn svg, #chatfab svg { filter: none !important }</style>
 <script>
 setInterval(() => {
-  const mau = document.body.classList.contains('menu') ? Math.min(maxPR, 1.25) : maxPR * .99;
+  const mau = document.body.classList.contains('menu') ? Math.min(maxPR, 1) : maxPR * .99;
   if (Math.abs(renderer.getPixelRatio() - mau) > .01) renderer.setPixelRatio(mau);
 }, 300);
 </script>
@@ -111,6 +112,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        layarPenuh();
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -133,6 +135,11 @@ public class MainActivity extends Activity {
                 } catch (IOException e) {
                     return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, null);
                 }
+            }
+
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                for (int jeda : new int[] {300, 1200, 3000}) v.postDelayed(segarkan, jeda);
             }
 
             @Override
@@ -173,6 +180,9 @@ public class MainActivity extends Activity {
                 return insets;
             });
         }
+        bingkai.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol || b - t != ob - ot) web.postDelayed(segarkan, 200);
+        });
         setContentView(bingkai);
         web.loadUrl("https://" + HOST + "/index.html");
     }
@@ -185,12 +195,23 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void layarPenuh() {
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
+    }
+
+    // Sembunyikan lagi bar sistem dan minta game menghitung ulang ukuran layar
+    private final Runnable segarkan = () -> {
+        layarPenuh();
+        web.requestLayout();
+        web.evaluateJavascript("dispatchEvent(new Event('resize'))", null);
+    };
+
     @Override
     public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
-        if (focus) getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
+        if (focus) web.post(segarkan);
     }
 
     @Override
