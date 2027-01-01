@@ -22,6 +22,16 @@ do
   sed -i "s|$url|$f|g" "$A/assets/index.html"
 done
 
+# Khusus APK: resolusi 3D di menu diturunkan supaya lebih ringan, saat bertempur tetap seperti asli
+cat >> "$A/assets/index.html" <<'H'
+<script>
+setInterval(() => {
+  const mau = document.body.classList.contains('menu') ? Math.min(maxPR, 1.25) : maxPR * .99;
+  if (Math.abs(renderer.getPixelRatio() - mau) > .01) renderer.setPixelRatio(mau);
+}, 300);
+</script>
+H
+
 cat > "$P/settings.gradle" <<'G'
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
 dependencyResolutionManagement { repositories { google(); mavenCentral() } }
@@ -72,10 +82,13 @@ package id.jsjetak.orbit;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.DisplayCutout;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.*;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 import java.io.IOException;
 
@@ -136,7 +149,22 @@ public class MainActivity extends Activity {
             }
         });
 
-        setContentView(web);
+        // Pakai seluruh layar, lalu beri jarak hanya di sisi yang ada kamera/poni
+        FrameLayout bingkai = new FrameLayout(this);
+        bingkai.setBackgroundColor(0xFF000000);
+        bingkai.addView(web);
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(lp);
+            bingkai.setOnApplyWindowInsetsListener((v, insets) -> {
+                DisplayCutout c = insets.getDisplayCutout();
+                if (c == null) v.setPadding(0, 0, 0, 0);
+                else v.setPadding(c.getSafeInsetLeft(), c.getSafeInsetTop(), c.getSafeInsetRight(), c.getSafeInsetBottom());
+                return insets;
+            });
+        }
+        setContentView(bingkai);
         web.loadUrl("https://" + HOST + "/index.html");
     }
 
@@ -153,8 +181,7 @@ public class MainActivity extends Activity {
         super.onWindowFocusChanged(focus);
         if (focus) getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
     }
 
     @Override
