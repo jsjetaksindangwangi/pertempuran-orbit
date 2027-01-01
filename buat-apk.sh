@@ -52,7 +52,16 @@ android {
         versionCode n
         versionName "1.$n"
     }
-    buildTypes { release { signingConfig signingConfigs.debug } }
+    signingConfigs {
+        tetap {
+            storeFile file('../kunci.p12')
+            storeType 'PKCS12'
+            storePassword System.getenv('KEYSTORE_PASS') ?: ''
+            keyAlias 'orbit'
+            keyPassword System.getenv('KEYSTORE_PASS') ?: ''
+        }
+    }
+    buildTypes { release { signingConfig System.getenv('KEYSTORE_B64') ? signingConfigs.tetap : signingConfigs.debug } }
     lint { checkReleaseBuilds false }
 }
 G
@@ -201,6 +210,13 @@ public class MainActivity extends Activity {
     protected void onResume() { super.onResume(); web.onResume(); }
 }
 J
+
+# Kunci tetap diambil dari Secrets GitHub, tidak pernah disimpan di repo
+if [ -n "${KEYSTORE_B64:-}" ]; then
+  printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$P/kunci.p12"
+else
+  echo "::warning::Secret KEYSTORE_B64 belum ada, APK memakai kunci sementara"
+fi
 
 gradle -p "$P" --no-daemon assembleRelease
 cp "$P/app/build/outputs/apk/release/app-release.apk" "$ROOT/PertempuranOrbit.apk"
