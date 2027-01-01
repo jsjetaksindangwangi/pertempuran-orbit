@@ -482,29 +482,62 @@ function texture(seed, color) {
   g.putImageData(img, 0, 0); return new THREE.CanvasTexture(c);
 }
 const ball = (r, mat) => new THREE.Mesh(new THREE.SphereGeometry(r, 56, 40), mat);
-const land = (d, seed) => fbm(d.x * 2.2 + seed, d.y * 2.2, d.z * 2.2);
+// ===== BUMI NYATA: foto permukaan, awan, laut mengilap, lampu kota =====
+// peta daratan kecil (512x256, 1 bit) supaya tinggi tanah & tabrakan cocok dengan benua di foto
+const PETA = atob('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPz/AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8P//PwAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v///z/gJz////+DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGP////8B/v//////f/wPAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/k/f8//v//////////AAAAAAAAAAAAAADQAGYAAAAAAPADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAID/7///A/D/////////BwAAAAAAgP0/AAAAAAAAAAAAAADAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgA+H//DwD9/////////w8AAAAAAP4PAAAAAAAAAAAAAAAAgD8HAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAzg4+Dz/x/+//////////8DAAAAAADMRwAAAAAAAAAAAAAAAADAHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAHAIABuP8B8P//////////BQAAAAAA8MMDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAHAACAAfz/APD//////////z8AAAAAAMAAAAAAAAAAAAABAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB8ODCQH3IAYADAv/////////8BAAAAAAAAAAAAAAAAAAD4AQAAAADA//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAgPzzAx7igT8AAADg////////DwAAAAAAAAAAAAAAAAD4AwAAAAD+////AwAAAPg7AAAAAAAAAAAAAAAAAAAAAADADwAA5/8/AAAAgP///////wcAAAAAAAAAAAAAAAAAPwAAAADw///v/wAAAADwADwAAAAAAAAAAAAAAAAAAIC/AQAAAAAAAAAAAAD///////8HAAAAAAAAAAAAAAAAgAcAAAAA+P///w8BAAAAAAAAAAAAAAAAAAAAAAAAAACA/wcABj9/PO8DAAAA/v/////fAwAAAAAAAAAAAAAAAOABAAAA+P/////w/QADAAAOAAAAAAAAAAAAAAAAAAAAwP+/wcN+H96fBwAAAP7/////7wAAAAAAAAAAAAAAAAB4AAB8APj/////////TwAAAAAAAAAAAAAAAAAAAAAAAMCf/78HfgLf/z8AAAD+/////38AAAAAAAAAAAAAAAAAfAAAfITn/////////38AgH8PAAAAAAAHAAAAAAAAAAAAB///B4gP////AwAA4P//////AQAAAAAAAAAAAAAAAPgAAH/nv///////////8Of/PwAAAACAAAAA4F8AAAAAAACe/w+AD/7//z8AALj/////zwEAAAAAAAAAqAMAAADAAAB//r//////////////////AwAAAAAAAP7//x8AAA4A/v//gB/A//z/AAC8/////38AAAAAAAAAyP8HAAAAABCAf/7//////////////////wcAGAAAAAD/////h///f8D/fHB8gA/w/wAAAP////8fAAAAAAAAAP7/fwEAYADAD37+//////////////////////h/AwDw//////////+fwQNwfMcHwP8AAKD/////AQAAAAAAAMD///8/AACI7f/8nP/////////////////v/////x8AwP//////////H4g/cP/nDxz+DwDw////AwAAAAAAAADA/////4HD//////z///////////////////////9/AID///////////+//////w8A/j8A8P///wAAAAAAAAAA8P////+H8f///3/+/////////////////////////x9g/P///////8P//////78DgOf/APD//38AAAAAAAAAAPj//3/8g/////+///////////////////////////0f/P////////9D//////9fAID/eADw//8BAMD5BwAAAAD8//j/Af7////////////////////////////////AB/j/////////+///////7wP++wEAwP9/AAAA/w8AAAAA/j/w/xH+////////////////////////////////AAIA+P///////////////+cPDP8HAMD/PwAAAP4HAAAAgP8//P/D////////////////////////////////HwAAAPj//////////////3/AEAD8DwCA/z8AAAB4AAAAAMD/H////////////////////////////////////z8AAMD/////////////f/9/AAAA+AwAAP8fAAAAAAAAAAD4/8P///////////////////////////////////9/AADg///////////f/f//DwBC/oADAAD+DwAAAAAAAAAA/v/B///5//////////////////////////////z/AwAA8P//////////B////wcAAP4DAAAA/A8AAAAAAAAAgP//gP/m8///////////////////////////f3D+PwAAAOD//x7///////////8DAAD+HwAAAIAHAAAAAAAAAID//8H/h////////////////////////////z8Q/w8AAADI/38f+P//////////AQAA/B8QAAAAAwAAAAAAAAAA//8DB+7///////////////////////////8PwAcAAAAAAPwfAwD8/////+///wEAAP4fGAAAAAAAAAAAAAAAAP//A/j///////////////////////////8PD/AAAAAAAAAkPwAA8P////////8HAAD+fzwAAAAAAAAAAAAAAAAf+wB//7////////////////////////8BAAB4AAAAAAAAAE8AAMD/////////DwAA/P9/AAAAAAAAAAAAAAcAAP4A+P//////////////////////////AAAAfgAAAAAAAIBzAACA/f////+//w8AAPj//wAAAAAAAAAAAAAfAED+gPn/////////////////////////PwAAgP8AAAAAAADgAAAAAP7/////////AwD4//8AAAAAAAAAAAAADwBwfMD//////////////////////////x8AAMD/AAAAAAAANAAAAAD8/////////w8A+P//AQAAAAAAAAAAAB8AMA7A//////////////////////////8HAADgPwAAAAAAAAIAAAAA6P//////////A/7//wcAAAAAAAAAAGA+AHABwP////////////////////f/////AQAA4D8AAAAAAAAAAAAAAID//////////4f///8/AAAAAAAAAADweAAgAPf////////////////////z/////wMAAOAfAAAAAAAAAAAAAACI///////v//8H///3fwAAAAAAAAAAfPAA8O//////////////////////+f/////nAADABwAAAAAAAAAAAAAAAP//////5f//B/////8BAAAAAAAAAHj8AP////////////////////////z//////w0AwAMAAAAAAAAAAAAAAAD+/////8///w//////AQAAAAAAAAB8/MP//////////////////////3////////8NAMABAAAAAAAAAAAAAAAA/P////////8f/////wAAAAAAAAAADPzB///////////////////////f////////DQCAAQAAAAAAAAAAAAAAAPj/////v////////48AAAAAAAAAAAD8+f///////////////////////////////wwAAAAAAAAAAAAAAAAAAAD8/////////////4PFAAAAAAAAAAAAAPz////////////////////3//////////8cAAAAAAAAAAAAAAAAAAAAcP////////v///9A4AEAAAAAAAAAAAD/////////////////////////////////HAAAAAAAAAAAAAAAAAAAAMD+//////////8/D+AHAAAAAAAAAADA////////////////////////////////fwQAAAAAAAAAAAAAAAAAAACA/f//////wf///w/wDwAAAAAAAAAA/P///////////////////////////////38EAAAAAAAAAAAAAAAAAAAAgP//////f4D///8PABoAAAAAAAAAAPD///////////////////////////////8/BAAAAAAAAAAAAAAAAAAAAAD//////38H////DwIAAAAAAAAAAADg////////j///+P////v/////////////HwQAAAAAAAAAAAAAAAAAAAAA//////////z//18GAAAAAAAAAAAAwP//////h8H/H/if///97////////////w8AAAAAAAAAAAAAAAAAAAAAAP///////4/B///3AQAAAAAAAAAAAID///v//4Pj/w/+h/////////////////8HAAAAAAAAAAAAAAAAAAAAAAD////////P0f//OAAAAAAAAAAAAADA///h//8Bwf8H/4f/////////////////AwQAAAAAAAAAAAAAAAAAAACA////////5/HxHwwAAAAAAAAAAAAAwP/Hw///AQD/B//H/////////////////wE+AAAAAAAAAAAAAAAAAAAAgP///////+f//w8AAAAAAAAAAAAA+P8fgQ///wAA/g/+/////////////////38AfgAAAAAAAAAAAAAAAAAAAID////////nj/8HAAAAAAAAAAAAAPj/DwAP/H8AAPgP+P///5////////////8DgA0AAAAAAAAAAAAAAAAAAACA////////7+P/DwAAAAAAAAAAAAD4/w8QPvD/gAP4H/j/////////////////AYAAAAAAAAAAAAAAAAAAAAAAAP9//v///////wEAAAAAAAAAAAAA8P8DAPDw//Uf/D/4/////////////////wAAAAAAAAAAAAAAAAAAAAAAAID//////////38AAAAAAAAAAAAAAPj/ATDg82P+//9/+P//////////////z38AgAEAAAAAAAAAAAAAAAAAAAAA//////////8/AAAAAAAAAAAAAAD4/wAwgPDh////P/D//////////////2M+AIADAAAAAAAAAAAAAAAAAAAAAP//////////HwAAAAAAAAAAAAAA+P8AEIDgwf///z/w//////////////8APACAAwAAAAAAAAAAAAAAAAAAAAD+/////////xcAAAAAAAAAAAAAAPh/AABAwMP///8/4P//////////////AHwAwAEAAAAAAAAAAAAAAAAAAAAA/P////////8HAAAAAAAAAAAAAAD4fwAAPMCB////PuD//////////////wlwAOABAAAAAAAAAAAAAAAAAAAAAPz/////////DwAAAAAAAAAAAAAAgB8AdgCAAf/////g/////////7////8/8ADwAAAAAAAAAAAAAAAAAAAAAAD4/////////w8AAAAAAAAAAAAAAAAA/n8AAADE+P//////////////////B/AA/AAAAAAAAAAAAAAAAAAAAAAA8P////////8PAAAAAAAAAAAAAACAwf//AAAAAPj//////////////////wPwwP8AAAAAAAAAAAAAAAAAAAAAAPD/////////BwAAAAAAAAAAAAAAgP//fwAAAMD4//////////////////8DMPAfAAAAAAAAAAAAAAAAAAAAAACA/////////wEAAAAAAAAAAAAAAMD//z8AAAAA+P//////////////////BwBMAwAAAAAAAAAAAAAAAAAAAAAAAP7///////8AAAAAAAAAAAAAAADw////AAAAAPz//////////////////w8ANgAAAAAAAAAAAAAAAAAAAAAAAAD+//////8/AAAAAAAAAAAAAAAA+P///w/AAAD8//////////////////8PAAYAAAAAAAAAAAAAAAAAAAAAAAAA/P//////HwAAAAAAAAAAAAAAAPj///8/4AcA/v//////////////////HwAGAAAAAAAAAAAAAAAAAAAAAAAAAJz//////w8AAAAAAAAAAAAAAAD8////f+B/GP7//////////////////x8AAAAAAAAAAAAAAAAAAAAAAAAAAACY//////8PAAAAAAAAAAAAAAAA/P/////z//////////////////////8PAAAAAAAAAAAAAAAAAAAAAAAAAAAAGP////+ADgAAAAAAAAAAAAAAAPz///////////+f////////////////HwAAAAAAAAAAAAAAAAAAAAAAAAAAAGD///8BABwAAAAAAAAAAAAAAAD+////////////D////////////////x8AAAAAAAAAAAAAAAAAAAAAAAAAAABA/v9/AAAcAAAAAAAAAAAAAAAA/////////////x/+//////////////8fAAAAAAAAAAAAAAAAAAAAAAAAAAAA4Pj/PwAAOAAAAAAAAAAAAAAAwP///////////P8f/P//////////////DwAAAAAAAAAAAAAAAAAAAAAAAAAAAMD5/x8AADgAAAAAAAAAAAAAAOD///////////j/P/D+/////////////wcAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4/8/AAA4AAAAAAAAAAAAAADw///////////x/38A/v////////////8DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOL/PwAAMAAAAAAAAAAAAAAA+P//////////8f9/gfz/////////////AwAAAAAAAAAAAAAAAAAAAAAAAAAAAADC/x8AAAAAAAAAAAAAAAAAAPj//////////+P//8EAgP///////////xEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhP8fAAAAAAAAAAAAAAAAAAD8///////////D///hAQDv//////////8YAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAj/HwAAAAAAAAAAAAAAAAAA/v//////////h////wcA/P////////8/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/h8AAD4AAAAAAAAAAAAAAP7//////////4f///8PAPD/////////HwgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPwfAADxAQAAAAAAAAAAAAD///////////8P////HwD4////+f///wEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8HwAMAAcAAAAAAAAAAAAA////////////H////w8A+P//D/j//zEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/D+ADwAeAAAAAAAAAAAAAP///////////x////8HAAD//w/4//8QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPx/gA8APAAAAAAAAAAAAAD+//////////8f/v//AwCA//8H4P9/EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4f4AHAAAfAAAAAAAAAAAA/v//////////H/z//wMAAP//AeD/PxgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8P/BBwAAfgAAAAAAAAAAAP7//////////z/4//8BAAD//wDA/38YAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAID//wcABgQAAAAAAAAAAAD+//////////9/+P//AAAA/38AwP9/AAA4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v8DAAAAAAAAAAAAAAAA/v//////////f/D/PwAAAP8fAMD//wAAOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPj/AwAAAAAAAAAAAAAAAP7////////////g/wcAAAD/HwDA+f8BADgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADA+OsAAAAAAAAAAAAAAAD/////////////4P8DAAAA/gcAAPj/AwAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPD/AQAAAAAAAAAAAAAA/////////////+H/AQAAAP4DAAD4/wcAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADg/wMAAAAAAAAAAAAAAP/////////////nPwAAAAD8AwAA+P8HABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8BAAAAAAAAAAAAAAD///////f/////zwcAAAAA/AMAAPD/BwDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwAQAAAAAAAAAAAAAA///////n/////98AAAAAAPwDAAAw/wcAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8AEAAAAAAAAAAAAAAP7///////////8/AAAAAAD4AwAAMPwHAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKABABMAAAAAAAAAAAD8////////////H4ABAAAA+AEAADD8BwAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAeB7AAAAAAAAAAAA+P///////////z/4AQAAAPADAAAQ+AMAQAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAPg+3cAAAAAAAAAAPD//////////////wAAAADwAQAAEOAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH8Pv/AQAAAAAAAADg//////////////8AAAAA4AAAABBgAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfvv//wMAAAAAAAAA4P//////////////AAAAAGAEAAAwIAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADD+//8PAAAAAAAAAMD/////////////fwAAAAAADAAAYAAAAMAPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAg/v//HwAAAAAAAADA/////////////38AAAAAAAwAAGAAAAAADwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPz//z8AAAAAAAAAAP////////////8/AAAAAAAMAADAAABAAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8//9/AAAAAAAAAAD8/4H/////////PwAAAAAAAAAAgAMA4AAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P///x8AAAAAAAAA+H8A/////////x8AAAAAAAAAAIEHAPABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPz///8/AAAAAAAAADAAAPf///////8PAAAAAAAAAACHBwD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8////fwAAAAAAAAAAAADg////////BwAAAAAAAAAAjgcAfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P///38AAAAAAAAAAAAAwP///////wMAAAAAAAAAADwHAH4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP7/////AAAAAAAAAAAAAMD///////8BAAAAAAAAAAB4DsD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////wEAAAAAAAAAAADA////////AAAAAAAAAAAA8A3I/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACA//////8BAAAAAAAAAAAAwP//////fwAAAAAAAAAAAOAD+P8RQgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwP//////AQAAAAAAAAAAAMD//////x8AAAAAAAAAAADgB/h/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMD//////wcAAAAAAAAAAADg////H/4fAAAAAAAAAAAAwAf4fwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADg//////8/AAAAAAAAAAAA4P///x//DwAAAAAAAAAAAIAP8H9kAHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4P///////wAAAAAAAAAAAOD///8f/wcAAAAAAAAAAACAX+A/HABwGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOD///////8FAAAAAAAAAADA////n/8DAAAAAAAAAAAAAH/gPx4AYPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADA/////////wAAAAAAAAAAgP//////AQAAAAAAAAAAAAB+gB82wOP+AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4P////////8BAAAAAAAAAAD//////wEAAAAAAAAAAAAAfAAINACg/x8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPD/////////BwAAAAAAAAAA/v///f8AAAAAAAAAAAAAAHgAAGQAAP5/AAEAAAAAAAAAAAAAAAAAAAAAAAAAAADg/////////z8AAAAAAAAAAP7/////AAAAAAAAAAAAAABwAABEAADwf4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4P////////8/AAAAAAAAAAD8////fwAAAAAAAAAAAAAAAAAAAACA4P9xEAAAAAAAAAAAAAAAAAAAAAAAAAAAAMD/////////PwAAAAAAAAAA/P//+/8AAAAAAAAAAAAAAMAnAAAAAOD/AwAAAAAAAAAAAAAAAAAAAAAAAAAAAACA/////////z8AAAAAAAAAAPz///f/AAAAAAAAAAAAAAAA/wEAAADg/wEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgP////////8/AAAAAAAAAAD4///3/wAAAAAAAAAAAAAAAOAHAAAA8A8DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////PwAAAAAAAAAA+P////8AAAAAAAAAAAAAAAAAYBgMAAAPBwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v///////x8AAAAAAAAAAPj/////AAAAAAAAAAAAAAAAAAAEAwAAAA4ACAAAAAAAAAAAAAAAAAAAAAAAAAAAAP7///////8fAAAAAAAAAAD4/////gEAAAAAAAAAAAAAAAAAAAEAAAA4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+////////BwAAAAAAAAAA8P////8DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P///////wcAAAAAAAAAAPD////9AQAAAAAAAAAAAAAAAAAAAAQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPj///////8DAAAAAAAAAAD4/////gMAAAAAAAAAAAAAAAAAAAD4AwwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4////////AQAAAAAAAAAA/P////8DQAAAAAAAAAAAAAAAAAAA/gMMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8P///////wEAAAAAAAAAAPz////9A3AAAAAAAAAAAAAAAAAAAP4BDgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPD///////8BAAAAAAAAAAD8/////wNwAAAAAAAAAAAAAAAAADj/AT4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADg////////AQAAAAAAAAAA/v////8D+AAAAAAAAAAAAAAAAAD8/wF+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwN///////wEAAAAAAAAAAP7/////AXwAAAAAAAAAAAAAAAAA/v8HfgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAAAAAAAAAAD+/////4B/AAAAAAAAAAAAAAAAAP//D34AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P//////AAAAAAAAAAAA/v///z+APwAAAAAAAAAAAAAAAMD//z//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPj//////wAAAAAAAAAAAP7///8fgD8AAAAAAAAAAAAAAADA/////wAAAAAAMAAAAAAAAAAAAAAAAAAAAAAAAADw//////8AAAAAAAAAAAD+////D4A/AAAAAAAAAAAAAAAA4P////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8P////9/AAAAAAAAAAAA/P///wOAPwAAAAAAAAAAAAAAAOD/////AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPD/////fwAAAAAAAAAAAPj///8BgB8AAAAAAAAAAAAAAAD8/////wcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADw/////z8AAAAAAAAAAAD4////A4AfAAAAAAAAAAAAAADA//////8PAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAA8P////8/AAAAAAAAAAAA8P///wPAHwAAAAAAAAAAAAAA8P//////DwAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAPD/////HwAAAAAAAAAAAPD///8DwA8AAAAAAAAAAAAAAPj//////x8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADw/////w8AAAAAAAAAAADg////B8APAAAAAAAAAAAAAAD8//////8/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8P////8AAAAAAAAAAAAA4P///wPADwAAAAAAAAAAAAAA/P//////fwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPD///8fAAAAAAAAAAAAAOD///8DwAcAAAAAAAAAAAAAAP7///////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADw////DwAAAAAAAAAAAADg////AYAHAAAAAAAAAAAAAAD8////////AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8P///wcAAAAAAAAAAAAA4P//fwAAAAAAAAAAAAAAAAAA/P///////wMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPj///8HAAAAAAAAAAAAAOD//38AAAAAAAAAAAAAAAAAAPz///////8DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4////BwAAAAAAAAAAAADA//9/AAAAAAAAAAAAAAAAAAD8////////AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+P///wcAAAAAAAAAAAAAwP//PwAAAAAAAAAAAAAAAAAA/P///////wMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPj///8HAAAAAAAAAAAAAID//z8AAAAAAAAAAAAAAAAAAPj///////8DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8////AQAAAAAAAAAAAAAA//8fAAAAAAAAAAAAAAAAAAD4////////AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+P///wEAAAAAAAAAAAAAAP//DwAAAAAAAAAAAAAAAAAA8P///////wMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPz//38AAAAAAAAAAAAAAAD+/w8AAAAAAAAAAAAAAAAAAPD///////8DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8//8/AAAAAAAAAAAAAAAA/v8HAAAAAAAAAAAAAAAAAADw////////AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P//PwAAAAAAAAAAAAAAAPz/AQAAAAAAAAAAAAAAAAAA4P8/4P///wEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPz//x8AAAAAAAAAAAAAAAD8/wAAAAAAAAAAAAAAAAAAAOD/A4D///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8//8fAAAAAAAAAAAAAAAA/H8AAAAAAAAAAAAAAAAAAADw/wAA9/9/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P//DwAAAAAAAAAAAAAAAPgAAAAAAAAAAAAAAAAAAAAA8AMAAPP/fwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP7/HwMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAAAADo/z8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+/38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4P8/AAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAA//9/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAID/HwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//fwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACA/x8AAAAAAQAAAAAAAAAAAAAAAAAAAAAAAID//38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgP8fAAAAAAYAAAAAAAAAAAAAAAAAAAAAAACA//8/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACcAQAAAAA/AAAAAAAAAAAAAAAAAAAAAAAAAP//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHwAAAAAAAAAAAAAAAAAAAAAAAAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAAAACA/38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAAAAAAAAAAAAAAAAAAAAAAAgP8nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAYAAAAgAgAAAAAAAAAAAAAAAAAAAAAAAID+DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAHAAAA8AAAAAAAAAAAAAAAAAAAAAAAAAAA/g8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAwAAAHgAAAAAAAAAAAAAAAAAAAAAAAAAAP8PAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAA8AAAAAAAAAAAAAAAAAAAAAAAAAAD/BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHwAAAAAAAAAAAAAAAAAAAAAAAABA/wcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAcAAAAAAAAAAAAAAAAAAAAAAAAAwP8BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAHAAAAAAAAAAAAAAAAAAAAAAAAAMD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAwAAAAAAAAAAAAAAAAAAAAAAAADA/wEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwP8DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOD/AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADg/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4P8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgD8AHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAdwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4AEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAAAAAAD/AQAAAAAAAPD/4B8gDP4PAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADADwAAAAAAAAAAAAAAAAAAAAAAAABA/wcAAAAA//////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAAAAA/////wAA8P//////////////BQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAAAAAAAAAAAAAAAAAAAAAAA+P////8PAP///////////////38GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcPwAAAAAAAAAAAAAAAAAAAACAB/7/////A8D//////////////////wEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAvP8AAAAAAAAAAAAAAAAAAAAA/v///////wH///////////////////8PAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHz/AAAAAAAAAAAAAAjw//////////////+H/////////////////////wcAAAAAAAAAAAAAAAAAAAAAAAAAAMB//wEAAAAAAAAAAOYe////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAH8AAAAAeP4BAAAAAAAAAAD//////////////////////////////////////////wMAAAAAAAAAAAAAAAAAAAAAAAIAAAD/AwAAAAAAAADg//////////////////////////////////////////8DAAAAAAAAAAAAADAAAACA/v9/4DL//wMAAAAAAADA////////////////////////////////////////////AAAAAAAAAAAAAAAAPGAAAP////////8BAAAAAAAA+P//////////////////////////////////////////BwAAAAAAAAAAAOD//////zj+////////AAAAAAAAgP//////////////////////////////////////////fwAAAAAAAAAAACD/////////////////HwAAAAAAAMD///////////////////////////////////////////8AAAAAAAAAAED/////////////////PwAAAAAAAAD///////////////////////////////////////////9/AAAAAAAAAAAQ//////////////+f8/8AAAAAAADw/////////////////////////////////////////////wAAAAAAAID/8///////////////x8d/AAAAAACA//////////////////////////////////////////////8hAAAAAAAA/////////////////w8AAAAAgH8A8P//////////////////////////////////////////////AwAAAAAAAPz///////////////8PACAAAPj/AYD/////////////////////////////////////////////XwAAAAAAAACA/////////////////wAAAPD//wcA4P///////////////////////////////////////////w8AAAAAAAAAAAD///////////////8PAPAf4H8A8P////////////////////////////////////////////8PAAAAAAAAAMD//////////////////38AAAAAgP//////////////////////////////////////////////DwAAAAAAAADw//////////////////8DAADA/////////////////////////////////////////////////38AAAAAAAAA4P////////////////////+P////////////////////////////////////////////////////BwAAAAAAAMD//////////////////////////////////////////////////////////////////////////38AAAAAAACA/////////////////////////////////////////////////////////////////////////////wP//wAAAOD/////////////////////////////////////////////////////////////////////////////////BwD4/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////w==');
+const titik = (x, y) => { const i = Math.max(0, Math.min(255, y)) * 512 + (x & 511); return (PETA.charCodeAt(i >> 3) >> (i & 7)) & 1; };
+const geser = seed => seed === 1 ? 0 : .47; // bumi kedua memperlihatkan sisi lain
+function darat(d, seed) {
+  const u = Math.atan2(d.z, -d.x) / (Math.PI * 2) + geser(seed), v = Math.acos(Math.max(-1, Math.min(1, d.y))) / Math.PI;
+  const x = (u - Math.floor(u)) * 512 - .5, y = v * 256 - .5, X = Math.floor(x), Y = Math.floor(y), a = x - X, b = y - Y;
+  return mix(mix(titik(X, Y), titik(X + 1, Y), a), mix(titik(X, Y + 1), titik(X + 1, Y + 1), a), b);
+}
 // jari-jari permukaan pada arah d (koordinat lokal planet)
-function surface(d, seed) { const n = land(d, seed); return R + (n > .52 ? (n - .52) * 90 + Math.max(0, noise(d.x * 9, d.y * 9, d.z * 9) - .4) * (n - .52) * 60 : 0); }
+function surface(d, seed) {
+  const k = Math.max(0, darat(d, seed) - .5) * 2;
+  return R + (k > 0 ? k * (2 + Math.max(0, fbm(d.x * 9 + seed, d.y * 9, d.z * 9) - .42) * 75) : 0);
+}
+const muat = (nama, pakai) => new THREE.TextureLoader().load(nama, t => { t.wrapS = THREE.RepeatWrapping; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); pakai(t); });
+const butirBumi = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), img = g.createImageData(256, 256);
+  for (let i = 0; i < 65536; i++) { const w = 70 + Math.random() * 120 + ((i % 256 >> 3) * 7 + (i >> 11) * 13) % 60 | 0; img.data.set([w, w, w, 255], i * 4); }
+  g.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+})();
 function earth(seed, glow) {
   const g = new THREE.Group(); g.seed = seed;
-  const geo = new THREE.SphereGeometry(R, 144, 108), pos = geo.attributes.position, col = [], d = new THREE.Vector3(), c = new THREE.Color();
+  const geo = new THREE.SphereGeometry(R, 192, 144), pos = geo.attributes.position, uv = geo.attributes.uv, d = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
-    d.fromBufferAttribute(pos, i).normalize();
-    const n = land(d, seed), h = surface(d, seed), t = noise(d.x * 60, d.y * 60, d.z * 60) * .12;
-    if (Math.abs(d.y) > .9 || h > R + 14) c.setRGB(.9, .93, .97);
-    else if (n <= .52) c.setRGB(.02, .1 + n * .35, .25 + n * .55);
-    else if (n < .535) c.setRGB(.72, .65, .42);
-    else if (h < R + 7) c.setRGB(.12 + t, .34 + t, .1);
-    else c.setRGB(.38 + t, .3 + t, .22 + t);
-    col.push(c.r, c.g, c.b); d.multiplyScalar(h); pos.setXYZ(i, d.x, d.y, d.z);
+    d.fromBufferAttribute(pos, i).normalize(); d.multiplyScalar(surface(d.clone(), seed)); pos.setXYZ(i, d.x, d.y, d.z);
+    uv.setX(i, uv.getX(i) + geser(seed));
   }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
-  const butir = document.createElement('canvas'); butir.width = butir.height = 128; const bg = butir.getContext('2d');
-  bg.fillStyle = '#ddd'; bg.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 1400; i++) { const w = 150 + Math.random() * 105 | 0; bg.fillStyle = `rgb(${w},${w},${w})`; bg.fillRect(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 5, 1 + Math.random() * 5); }
-  const serat = new THREE.CanvasTexture(butir); serat.wrapS = serat.wrapT = THREE.RepeatWrapping; serat.repeat.set(220, 110);
-  g.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: serat })));
-  g.clouds = ball(R + 34, new THREE.MeshLambertMaterial({ map: texture(seed + 9, n => [255, 255, 255, Math.max(0, n - .53) * 700]), transparent: true, depthWrite: false }));
+  geo.computeVertexNormals();
+  const kulit = new THREE.MeshPhongMaterial({ color: 0x0b2a52, specular: 0x000000, shininess: 45 });
+  kulit.onBeforeCompile = s => {
+    s.uniforms.butir = { value: butirBumi };
+    s.fragmentShader = 'uniform sampler2D butir;\n' + s.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      #ifdef USE_MAP
+        // butiran halus supaya tidak buram saat terbang rendah
+        diffuseColor.rgb *= mix(.8, 1.2, texture2D(butir, vUv * vec2(160., 80.)).r) * mix(.88, 1.12, texture2D(butir, vUv * vec2(23., 12.)).r);
+      #endif`)
+      .replace('#include <emissivemap_fragment>', `
+      #ifdef USE_EMISSIVEMAP
+        // lampu kota hanya menyala di sisi malam
+        float siang = 0.;
+        #if NUM_DIR_LIGHTS > 0
+          siang = smoothstep(-.18, .12, dot(normalize(vNormal), directionalLights[0].direction));
+        #endif
+        totalEmissiveRadiance *= texture2D(emissiveMap, vUv).rgb * (1. - siang);
+      #endif`);
+  };
+  muat('bumi-siang.jpg', t => { kulit.map = t; kulit.color.set(0xffffff); kulit.needsUpdate = true; });
+  muat('bumi-laut.jpg', t => { kulit.specularMap = t; kulit.specular.set(0x070a0e); kulit.needsUpdate = true; });
+  muat('bumi-lampu.jpg', t => { kulit.emissiveMap = t; kulit.emissive.set(0xffc27a); kulit.needsUpdate = true; });
+  g.add(new THREE.Mesh(geo, kulit));
+  g.clouds = ball(R + 34, new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, depthWrite: false, visible: false }));
+  g.clouds.geometry = new THREE.SphereGeometry(R + 34, 96, 72);
+  muat('bumi-awan.jpg', t => { g.clouds.material.alphaMap = t; g.clouds.material.visible = true; g.clouds.material.needsUpdate = true; });
+  g.clouds.rotation.y = geser(seed) * 5;
   g.add(g.clouds, ball(R + 55, new THREE.MeshBasicMaterial({ color: glow, transparent: true, opacity: .15, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false })));
   scene.add(g); return g;
 }
@@ -2062,7 +2095,7 @@ function loop(now) {
   const gap = 2 * R + 1100 * Math.max(0, 1 - orbitT / HIT_AT), ang = .35 * Math.sin(orbitT / HIT_AT * Math.PI * 2);
   if (!destroyed) { A.position.set(-Math.cos(ang), 0, -Math.sin(ang)).multiplyScalar(gap / 2); B.position.copy(A.position).negate(); if (orbitT >= HIT_AT) destroyEarths(); }
   if (!paused) updateSpace(dt);
-  for (const e of [A, B]) { e.rotation.y += dt * .02; e.clouds.rotation.y += dt * .012; }
+  for (const e of [A, B]) { e.rotation.y += dt * .0015; e.clouds.rotation.y += dt * .0004; } // pelan seperti bumi asli
 
   if (paused) { SFX.setEngine(0, false); A.last.copy(A.position); B.last.copy(B.position); showcase(dt); adapt(dt); requestAnimationFrame(loop); return; }
   if (cockpit) ship.visible = false; else if (dead <= 0) ship.visible = true;
@@ -2356,7 +2389,7 @@ function rangka(i) {
   const tri = (a, b, c, w, nyala) => T.push([a, b, c, w, nyala ? 1 : 0, bagian]);
   const quad = (a, b, c, d, w, n) => { tri(a, b, c, w, n); tri(a, c, d, w, n); };
   // semua yang digambar di dalam fn menjadi satu bagian yang bergerak di sekitar titik pusatnya
-  const gerak = (jenis, pusat, o, fn) => { const lama = bagian; bagian = { id: ++urut, jenis, pusat, s: 1, fase: 0, amp: .08, v: 2, ...o }; fn(); bagian = lama; };
+  const gerak = (jenis, pusat, o, fn) => { const lama = bagian; if (Math.abs(pusat[0]) > 1.6 && (jenis === 'kepak' || jenis === 'goyang')) pusat = [Math.sign(pusat[0]) * 1.15, pusat[1], pusat[2]]; bagian = { id: ++urut, jenis, pusat, s: 1, fase: 0, amp: .08, v: 2, ...o }; if (jenis === 'kepak') bagian.amp *= 1.9; fn(); bagian = lama; };
   const tambah = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
   const silang = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const satuan = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
@@ -2386,7 +2419,10 @@ function rangka(i) {
   };
   // bilah berlapis: pelindung utama, garis emas, dan inti bercahaya
   const sayapBilah = (a, b, lebar, w, garis, neon) => {
+    if (!bagian && Math.abs(b[0]) - Math.abs(a[0]) > .8) return gerak('kepak', a, { s: Math.sign(a[0]) || 1, fase: a[2], amp: .09, v: 2.2 }, () => sayapBilah(a, b, lebar, w, garis, neon));
     lebar *= 1.2;
+    if (Math.abs(a[0]) > 1.6) a = [Math.sign(a[0]) * 1.15, a[1], a[2]];
+    if (Math.abs(b[0]) - Math.abs(a[0]) > .8) { b = a.map((v, j) => v + (b[j] - v) * .76); lebar *= 1.2; }
     bilah(a, b, lebar, w);
     if (garis) bilah(tambah(a, [0, .07, 0]), tambah(tambah(a, tambah(b, a, -1), .86), [0, .07, 0]), lebar * .42, garis);
     if (neon) bilah(tambah(a, tambah(b, a, -1), .45), tambah(a, tambah(b, a, -1), 1.14), lebar * .3, neon, true, .12, .5);
@@ -2441,14 +2477,8 @@ function rangka(i) {
     bilah([s * 1, .12, -1], [s * 1.25, .2, 2.6], .09, E);
   });
 
-  // ---- sayap lebar berlapis: dasar, lapisan warna, garis emas, dan lampu tepi ----
-  const [ux, uz, bz] = [[3.5, 2.1, -.7], [3.9, 2.2, -.8], [3.3, 2.4, -.6], [3.8, 1.8, -.8], [3.9, 1.7, -1.1], [3.8, 2, -1.4], [3.9, 1.9, -.9], [3.4, 1.7, -.8]][i];
+  // ---- pelindung bahu (sayap kotak sudah dihapus; sayapnya bilah yang bergerak) ----
   kedua(s => {
-    pelat(s, [[1, bz], [2, bz + .9], [ux, uz], [ux - .2, uz + .8], [2.4, uz + .5], [1.8, 3.1], [1, 2.7]], -.14, .18, C, .07);
-    pelat(s, [[1.15, bz + .55], [2.1, bz + 1.3], [ux - .45, uz + .12], [ux - .7, uz + .45], [2, uz], [1.15, 1.2]], -.02, .1, A, .07);
-    pelat(s, [[1.1, bz + .15], [2, bz + .95], [ux, uz], [ux - .15, uz + .14], [1.95, bz + 1.18], [1.1, bz + .45]], .01, .1, E, .07);
-    pelat(s, [[1.25, 1.5], [2.3, 1.85], [2.05, 2.6], [1.25, 2.4]], .05, .1, G, .07);
-    bilah([s * 1.35, .06, 1.8], [s * (ux - .5), -.12 - .07 * (ux - 1.5) * .7, uz + .3], .09, N, true, .06, .5);
     // pelindung bahu
     pelat(s, [[.55, -1.6], [1.35, -.5], [1.45, .7], [.9, 1.1], [.6, .1]], .33, .12, C, .25);
     pelat(s, [[.7, -1], [1.2, -.35], [1.25, .45], [.85, .5]], .43, .07, E, .25);
@@ -2507,7 +2537,7 @@ function rangka(i) {
     sayapBilah([s * 1, -.3, .2], [s * 2.9, -.95, -2.2], .3, C, E);
     gerak('kepak', [s * .7, .35, .4], { s, fase: 2, amp: .09 }, () => sayapBilah([s * .7, .35, .4], [s * 2.1, 1.85, 2.7], .3, A, E, N));
     gerak('goyang', [s * 1, .3, 1.4], { s, fase: 3 }, () => sayapBilah([s * 1, .3, 1.4], [s * 2.9, 1.1, 3.7], .24, C, E));
-    const q = [[1.2, .12, -.9], [2.3, .06, .5], [1.95, .06, .9], [3.4, -.05, 1.6], [3.05, -.05, 2], [4.9, -.3, 3.6]].map(p => [p[0] * s, p[1], p[2]]);
+    const q = [[1.2, .12, -.9], [2.3, .06, .5], [1.95, .06, .9], [3.4, -.05, 1.6], [3.05, -.05, 2], [4.9, -.3, 3.6]].map(p => [(1.1 + (p[0] - 1.1) * .72) * s, p[1], -.9 + (p[2] + .9) * .8]);
     gerak('kedip', [s * 1.2, .12, -.9], { s, fase: s + 1 }, () => { for (let k = 0; k + 1 < q.length; k++) bilah(q[k], q[k + 1], .1, N, true, .1, .5); });
     const b = [[.6, -.3, -3], [1.3, -.45, -2], [1, -.45, -1.6], [2, -.7, -.4]].map(p => [p[0] * s, p[1], p[2]]);
     gerak('kedip', [s * .6, -.3, -3], { s, fase: s + 4 }, () => { for (let k = 0; k + 1 < b.length; k++) bilah(b[k], b[k + 1], .08, N, true, .08, .5); });
@@ -3780,6 +3810,70 @@ renderer.render = (sc, k) => {
 const css = document.createElement('style');
 css.textContent = 'body #menu:not(.hg):not(.gc):not(.pf){background:linear-gradient(90deg,#02061866,#0000 30%,#0000 72%,#02061866)!important}';
 document.head.append(css);
+})();
+</script>
+<script>
+// ===== BAHAN PESAWAT: pelat logam berpanel dengan pantulan hangar =====
+(() => {
+const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+g.fillStyle = '#d6d6d6'; g.fillRect(0, 0, 512, 512);
+let s = 7; const acak = () => (s = s * 16807 % 2147483647) / 2147483647;
+const pelat = (x, y, w, h, d) => {
+  if (d > 0 && (w > 150 || h > 150 || acak() < .4) && w > 60 && h > 60) {
+    const t = .35 + acak() * .3;
+    if (w > h) { pelat(x, y, w * t, h, d - 1); pelat(x + w * t, y, w * (1 - t), h, d - 1); }
+    else { pelat(x, y, w, h * t, d - 1); pelat(x, y + h * t, w, h * (1 - t), d - 1); }
+    return;
+  }
+  const v = 160 + acak() * 95 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, y, w, h);
+  g.fillStyle = '#5c5c5c'; g.fillRect(x, y, w, 5); g.fillRect(x, y, 5, h);
+  g.fillStyle = '#ffffff'; g.fillRect(x + 7, y + 7, w - 7, 4); g.fillRect(x + 7, y + 7, 4, h - 7);
+  g.fillStyle = '#6a6a6a';
+  for (const [px, py] of [[19, 19], [w - 13, 19], [19, h - 13], [w - 13, h - 13]]) { g.beginPath(); g.arc(x + px, y + py, 5, 0, 7); g.fill(); }
+};
+pelat(0, 0, 512, 512, 6);
+for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(${acak() < .5 ? '0,0,0' : '255,255,255'},${acak() * .09})`; g.fillRect(acak() * 512, acak() * 512, 10 + acak() * 40, 1); }
+const peta = new THREE.CanvasTexture(c); peta.wrapS = peta.wrapT = THREE.RepeatWrapping; peta.anisotropy = 4;
+
+// cat asli tetap dipakai, lalu ditambah pelat timbul: sambungan cekung, tepi berkilau, permukaan tidak rata
+const catLama = catPesawat;
+catPesawat = function (sh) {
+  catLama.call(this, sh);
+  if (this === kacaHitam) return;
+  sh.uniforms.pelat = { value: peta };
+  sh.fragmentShader = 'uniform sampler2D pelat;\n' + sh.fragmentShader
+    .replace('#include <map_fragment>', `#include <map_fragment>
+      vec3 arah = abs(cross(dFdx(plP), dFdy(plP)));
+      vec2 uvP = arah.y >= arah.x && arah.y >= arah.z ? plP.xz : arah.x >= arah.z ? plP.zy : plP.xy;
+      vec2 uvL = uvP * .23, geser = vec2(.009, -.009);
+      float lempeng = texture2D(pelat, uvL).r;
+      // timbul: satu sisi sambungan terang, sisi lain berbayang
+      float timbul = texture2D(pelat, uvL + geser).r - texture2D(pelat, uvL - geser).r;
+      diffuseColor.rgb *= clamp(mix(.45, 1.12, lempeng) + timbul * 1.5, .35, 1.5);`)
+    .replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\nspecularStrength *= .4 + lempeng * lempeng + max(0., timbul);')
+    .replace('mix(.55, 1.,', 'mix(.93, 1.,'); // garis halus bawaan dilembutkan supaya tidak ramai
+};
+const sudah = new WeakSet(), daftar = [];
+let env = null;
+const pantul = m => { m.envMap = env; m.combine = THREE.MixOperation; m.reflectivity = m === kacaHitam ? .6 : .4; m.needsUpdate = true; };
+function logam(m) {
+  if (!m || !m.isMeshPhongMaterial || sudah.has(m)) return;
+  sudah.add(m); daftar.push(m);
+  if (m !== kacaHitam) { m.specular.set(0xcfe0f5); m.shininess = 55; }
+  m.onBeforeCompile = catPesawat;
+  m.customProgramCacheKey = () => m === kacaHitam ? 'kaca' : 'pelat';
+  if (env) pantul(m);
+  m.needsUpdate = true;
+}
+const semua = akar => akar.traverse(o => [].concat(o.material || []).forEach(logam));
+[hull, dark, accent, gold, kacaHitam, matRangka.badan].forEach(logam);
+const dressLama = dress;
+dress = function (...a) { const r = dressLama.apply(this, a); semua(body); return r; };
+semua(body);
+new THREE.TextureLoader().load('latar-lobi.jpg', t => {
+  t.mapping = THREE.EquirectangularReflectionMapping; env = t; daftar.forEach(pantul);
+  thumbSig.length = 0; antreThumb(); // gambar kecil dibuat ulang dengan bahan baru
+});
 })();
 </script>
 </body></html>
