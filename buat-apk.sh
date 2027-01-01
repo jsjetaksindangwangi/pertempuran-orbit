@@ -1,0 +1,179 @@
+#!/usr/bin/env bash
+# Membungkus game (index.html) menjadi PertempuranOrbit.apk. Dijalankan oleh .github/workflows/apk.yml
+set -euo pipefail
+ROOT="$PWD"
+P="$ROOT/build-android"
+A="$P/app/src/main"
+rm -rf "$P"
+mkdir -p "$A/java/id/jsjetak/orbit" "$A/res/drawable-nodpi" "$A/assets"
+
+# File game
+cp index.html manifest.json icon-192.png icon-512.png "$A/assets/"
+cp icon-512.png "$A/res/drawable-nodpi/icon.png"
+
+# Simpan pustaka di dalam APK supaya tidak perlu diunduh saat game dibuka
+for url in \
+  https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js \
+  https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js \
+  https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js
+do
+  f="${url##*/}"
+  curl -fsSL --retry 3 "$url" -o "$A/assets/$f"
+  sed -i "s|$url|$f|g" "$A/assets/index.html"
+done
+
+cat > "$P/settings.gradle" <<'G'
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+rootProject.name = 'PertempuranOrbit'
+include ':app'
+G
+
+cat > "$P/app/build.gradle" <<'G'
+plugins { id 'com.android.application' version '8.5.2' }
+android {
+    namespace 'id.jsjetak.orbit'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'id.jsjetak.orbit'
+        minSdk 24
+        targetSdk 34
+        def n = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int
+        versionCode n
+        versionName "1.$n"
+    }
+    buildTypes { release { signingConfig signingConfigs.debug } }
+    lint { checkReleaseBuilds false }
+}
+G
+
+cat > "$A/AndroidManifest.xml" <<'X'
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <application android:label="Pertempuran Orbit" android:icon="@drawable/icon"
+        android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+        <activity android:name=".MainActivity" android:exported="true"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+X
+
+cat > "$A/java/id/jsjetak/orbit/MainActivity.java" <<'J'
+package id.jsjetak.orbit;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.*;
+import android.widget.Toast;
+import java.io.IOException;
+
+public class MainActivity extends Activity {
+    private static final String HOST = "appassets.androidplatform.net";
+    private WebView web;
+    private ValueCallback<Uri[]> pilihFile;
+    private long tekanKembali;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        web = new WebView(this);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                Uri u = r.getUrl();
+                if (!HOST.equals(u.getHost())) return null;
+                String p = u.getPath().substring(1);
+                if (p.isEmpty()) p = "index.html";
+                String mime = p.endsWith(".html") ? "text/html"
+                        : p.endsWith(".js") ? "application/javascript"
+                        : p.endsWith(".json") ? "application/json"
+                        : p.endsWith(".png") ? "image/png" : "application/octet-stream";
+                try {
+                    return new WebResourceResponse(mime, "UTF-8", getAssets().open(p));
+                } catch (IOException e) {
+                    return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, null);
+                }
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                if (HOST.equals(r.getUrl().getHost())) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (Exception e) { }
+                return true;
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
+                if (pilihFile != null) pilihFile.onReceiveValue(null);
+                pilihFile = cb;
+                try {
+                    startActivityForResult(params.createIntent(), 1);
+                } catch (Exception e) {
+                    pilihFile = null;
+                    return false;
+                }
+                return true;
+            }
+        });
+
+        setContentView(web);
+        web.loadUrl("https://" + HOST + "/index.html");
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        if (code == 1 && pilihFile != null) {
+            pilihFile.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+            pilihFile = null;
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus) getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (System.currentTimeMillis() - tekanKembali < 2000) {
+            super.onBackPressed();
+        } else {
+            tekanKembali = System.currentTimeMillis();
+            Toast.makeText(this, "Tekan sekali lagi untuk keluar", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    protected void onPause() { web.onPause(); super.onPause(); }
+
+    @Override
+    protected void onResume() { super.onResume(); web.onResume(); }
+}
+J
+
+gradle -p "$P" --no-daemon assembleRelease
+cp "$P/app/build/outputs/apk/release/app-release.apk" "$ROOT/PertempuranOrbit.apk"
