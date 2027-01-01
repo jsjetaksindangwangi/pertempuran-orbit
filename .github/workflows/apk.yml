@@ -12,6 +12,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with: { gradle-version: '8.7' }
       - run: bash buat*.sh
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
       - run: gh release create "v1.$GITHUB_RUN_NUMBER" PertempuranOrbit.apk --title "Pertempuran Orbit 1.$GITHUB_RUN_NUMBER" --notes "APK Android"
         env:
           GH_TOKEN: ${{ github.token }}
