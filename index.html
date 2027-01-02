@@ -2479,24 +2479,71 @@ function rangka(i) {
     pelat(s, [[.7, -1], [1.2, -.35], [1.25, .45], [.85, .5]], .43, .07, E, .25);
   });
   // ---- ciri tiap pesawat ----
-  // sayap rapi: bilah berjajar seperti kipas, jaraknya sama, dan bergerak serempak seperti satu gelombang
-  const kipas = (s, n, lebar, ujung, naik, warna, neon = 1) => {
-    for (let k = 0; k < n; k++) {
-      const a = [s * 1.1, -k * .04, -.7 + k * .65], b = [s * (ujung - k * .55), naik - k * .04, 2 + k * .85];
-      gerak('kepak', a, { s, fase: -k * .25, amp: .075, v: 2 }, () => sayapBilah(a, b, lebar - k * .05, warna[k % warna.length], E, k < neon ? N : null));
-    }
+  // tiap pesawat punya bentuk sayap sendiri; tiap sisi bergerak sebagai satu kesatuan supaya tetap rapi
+  const kepak = (s, fn, amp = .065, v = 2) => gerak('kepak', [s * 1.1, 0, .3], { s, amp, v }, fn);
+  // papan sayap dari titik [x,z]; 'naik' membuat ujungnya terangkat
+  const papan = (s, pts, w, naik = 0, y = -.05) => pelat(s, pts, y, .1, w, -naik);
+  const garis = (s, titik, w, naik = 0, lebar = .09, nyala = false, y = .05) => {
+    const P = ([x, z]) => [s * x, y + naik * Math.max(0, x - 1), z];
+    for (let k = 0; k + 1 < titik.length; k++) bilah(P(titik[k]), P(titik[k + 1]), lebar, w, nyala, .05, .5);
   };
-  const sirip = (s, w, tinggi = 1.5) => { bilah([s * .6, .35, .7], [s * 1.5, tinggi, 3.2], .22, w); bilah([s * .65, .42, 1.2], [s * 1.5, tinggi + .04, 3.22], .06, N, true); };
-  if (i === 0) kedua(s => { kipas(s, 4, .46, 4.8, .45, [C, A]); sirip(s, A, 1.7); });           // Garuda
-  if (i === 1) kedua(s => { kipas(s, 3, .54, 4.9, 0, [C, A, C], 3); sirip(s, C, 1.6); });        // Elang
-  if (i === 2) kedua(s => { kipas(s, 3, .48, 4.5, -.2, [C, A, C], 3); sirip(s, A);               // Kobra: taring ke depan
-    bilah([s * .9, -.1, -.9], [s * 1.9, -.3, -4.2], .26, A); bilah([s * 1.2, -.14, -1.8], [s * 1.92, -.3, -4.25], .07, N, true); });
-  if (i === 4) kedua(s => { kipas(s, 4, .55, 5, -.15, [C], 3); sirip(s, E, 1.6); });             // Rajawali
-  if (i === 5) kedua(s => { kipas(s, 3, .52, 4.7, -.25, [C, A, C]); sirip(s, A, 1.6);            // Hantu: cakar ke depan
-    bilah([s * 1.1, 0, .2], [s * 2.6, -.25, -3], .32, C); bilah([s * 1.5, -.05, -.6], [s * 2.63, -.25, -3.05], .08, N, true); });
-  if (i === 6) kedua(s => { kipas(s, 3, .52, 4.9, -.1, [C, A, C], 3); sirip(s, E);               // Petir
-    const b = [[.6, -.3, -3], [1.3, -.45, -2], [1, -.45, -1.6], [2, -.7, -.4]].map(p => [p[0] * s, p[1], p[2]]);
-    gerak('kedip', [s * .6, -.3, -3], { s, fase: s + 4 }, () => { for (let k = 0; k + 1 < b.length; k++) bilah(b[k], b[k + 1], .08, N, true, .08, .5); });
+  if (i === 0) kedua(s => { // Garuda: lima bulu panjang terangkat seperti huruf V, ekor bulu tiga
+    kepak(s, () => [[4.3, 2, -.9], [4.6, 1.7, .4], [4.4, 1.3, 1.7], [3.8, .9, 2.9], [3, .55, 3.9]].forEach(([x, y, z], k) => {
+      const a = [s * 1.05, .1 - k * .05, -.9 + k * .45], b = [s * x, y, z];
+      bilah(a, b, .36, k % 2 ? A : C, false, .08, .55); bilah(tambah(a, [0, .1, 0]), tambah(b, [0, .03, 0]), .07, k % 2 ? E : A, false, .05);
+      bilah(tambah(a, tambah(b, a, -1), .68), b, .13, N, true, .1, .4);
+    }), .08);
+    bilah([s * .35, .35, 2.4], [s * 1.6, .55, 5.4], .34, A); bilah([s * .4, .42, 2.6], [s * 1.5, .62, 5], .08, E);
+    if (s > 0) bilah([0, .45, 2.2], [0, .7, 5.9], .36, C);
+  });
+  if (i === 1) kedua(s => { // Elang: sayap delta besar menyapu ke belakang dengan ujung tegak
+    kepak(s, () => {
+      papan(s, [[1, -1.9], [5, 1.8], [5, 2.6], [2.6, 2], [1, 2.4]], C);
+      papan(s, [[1.2, -.9], [4.4, 2], [3.2, 1.8], [1.2, .5]], A, 0, .03);
+      garis(s, [[1, -1.9], [5, 1.8]], N, 0, .1, true);
+      bilah([s * 4.85, -.05, 2], [s * 5.4, 1.5, 3.6], .07, A, false, .42, .35); bilah([s * 4.95, .25, 2.4], [s * 5.4, 1.5, 3.6], .05, N, true, .1);
+    }, .045);
+  });
+  if (i === 2) kedua(s => { // Kobra: sayap menghadap ke depan, tudung di leher, dua taring
+    kepak(s, () => {
+      papan(s, [[1, .1], [4.3, -3.1], [4.7, -2.7], [3.1, 1.5], [1, 2.4]], C);
+      papan(s, [[1.3, .5], [3.7, -1.8], [2.8, 1], [1.3, 1.6]], A, 0, .03);
+      garis(s, [[1, .1], [4.3, -3.1], [4.7, -2.7]], N, 0, .1, true);
+    });
+    papan(s, [[.35, -3.9], [1.5, -3.1], [2.1, -2], [1.7, -1], [.7, -.7]], A, .1, .1);
+    garis(s, [[.35, -3.9], [1.5, -3.1], [2.1, -2], [1.7, -1]], N, .1, .08, true, .18);
+    bilah([s * .45, -.15, -3], [s * .55, -.65, -5.6], .14, N, true, .14, .25);
+  });
+  if (i === 4) kedua(s => { // Rajawali: sayap lurus lebar dengan ujung berjari seperti elang raksasa
+    kepak(s, () => {
+      papan(s, [[1, -1], [3.7, -1], [3.7, 1.1], [1, 1.7]], C, .1);
+      garis(s, [[1, -1], [3.7, -1]], E, .1, .12);
+      [-1.5, -.65, .2, 1.05, 1.9].forEach((z, k) => {
+        const a = [s * 3.4, .2, -.75 + k * .42], b = [s * (5.7 - Math.abs(k - 1) * .18), .5, z];
+        bilah(a, b, .19, k % 2 ? E : C, false, .06, .6); bilah(tambah(a, tambah(b, a, -1), .7), b, .1, N, true, .08, .4);
+      });
+      bilah([s * 1.2, .16, -.1], [s * 3.6, .42, .1], .2, A);
+    }, .07, 1.7);
+    papan(s, [[.3, 2.5], [2.1, 4.2], [1.7, 4.6], [.3, 4]], A, 0, .3);
+  });
+  if (i === 5) kedua(s => { // Hantu: sayap siluman gelap menyatu dengan badan, tepi belakang bergerigi
+    kepak(s, () => {
+      papan(s, [[.9, -3], [4.9, 1.8], [3.9, 2.2], [3.1, 1.3], [2.3, 2.9], [1.6, 1.9], [.9, 3.1]], C, -.07);
+      papan(s, [[1.4, -1.4], [3.7, 1.4], [2.6, .9], [1.4, 1.2]], A, -.07, .03);
+      garis(s, [[.9, -3], [4.9, 1.8]], N, -.07, .07, true);
+      garis(s, [[4.9, 1.8], [3.9, 2.2], [3.1, 1.3], [2.3, 2.9], [1.6, 1.9], [.9, 3.1]], N, -.07, .045, true);
+    }, .035, 1.6);
+  });
+  if (i === 6) kedua(s => { // Petir: sayap berbentuk sambaran kilat
+    kepak(s, () => {
+      papan(s, [[1, -.3], [3.7, -1.9], [3.6, -.8], [1, 1]], C);
+      papan(s, [[3.7, -1.9], [3.6, -.8], [2.9, .5], [2.1, .1]], C);
+      papan(s, [[2.1, .1], [4.4, .3], [5.5, 3.9], [2.7, 1.5]], C);
+      const zig = [[1, -.3], [3.7, -1.9], [2.6, .2], [4.4, .3], [5.5, 3.9]];
+      garis(s, zig, N, 0, .11, true, .08);
+      garis(s, zig.map(([x, z]) => [x - .1, z + .45]), A, 0, .1, false, .06);
+    }, .06, 2.4);
+    bilah([s * .5, .45, .6], [s * 1.1, 1.5, 1.4], .18, E); bilah([s * 1.1, 1.5, 1.4], [s * .8, 1.35, 1.9], .14, E); bilah([s * .8, 1.35, 1.9], [s * 1.6, 2.5, 3.4], .14, N, true);
   });
   if (i === 3) { // Hiu Biru: kepala hiu dengan rahang bergigi, sirip punggung, sayap biru
     loft([[-4.9, .06, .04, -.02], [-4.3, .55, .26, -.06], [-3.4, .82, .4, -.08], [-2.4, .8, .42, -.2]], C, 0, .04);
@@ -2514,7 +2561,14 @@ function rangka(i) {
       }
       bilah([s * .62, .26, -3.6], [s * .8, .3, -2.9], .11, N, true, .08, .45);
       for (let k = 0; k < 3; k++) bilah([s * .83, .2, -2.1 + k * .32], [s * .9, -.25, -1.9 + k * .32], .06, A, false, .05);
-      kipas(s, 2, .64, 4.8, -.35, [C, A], 2);
+      kepak(s, () => { // sirip dada hiu yang lebar dan menurun
+        papan(s, [[1, -1], [4.7, 2], [4.5, 2.7], [2.5, 1.5], [1, 1.5]], C, -.22, -.1);
+        papan(s, [[3.4, .95], [4.7, 2], [4.5, 2.7], [3.3, 1.95]], A, -.22, -.04);
+        garis(s, [[1, -1], [4.7, 2]], A, -.22, .14, false, -.02);
+      });
+      if (s > 0) { // ekor hiu tegak
+        bilah([0, .2, 2.8], [0, 2.1, 5.3], .09, A, false, .5, .35); bilah([0, .1, 2.8], [0, -1.2, 4.8], .08, C, false, .36, .35);
+      }
     });
     gerak('ayun', [0, .55, -.2], { amp: .07, v: 3 }, () => { bilah([0, .55, -.2], [0, 2.7, 2.6], .09, C, false, .5, .3); bilah([0, .8, .5], [0, 2.35, 2.35], .04, N, true, .34, .3); });
   }
@@ -2535,7 +2589,17 @@ function rangka(i) {
       bilah([s * .45, .46, -3.4], [s * .6, .5, -2.6], .12, N, true, .09, .5);
       sayapBilah([s * .5, .6, -2.5], [s * 1.7, 1.9, .3], .2, C, E);
       sayapBilah([s * .7, .35, -2.4], [s * 2.3, 1, -.2], .2, A, E);
-      kipas(s, 4, .48, 4.8, .5, [C, A], 2);
+      kepak(s, () => { // sayap naga: tulang emas dan selaput merah bergelombang
+        const V = (x, y, z) => [s * x, y, z], siku = V(2.7, 1.5, -1.5), bahu = V(1, .3, -.7), ujung = [V(5.6, 1.4, -.2), V(4.9, .9, 1.9), V(3.5, .5, 3.4), V(1, .2, 2.2)];
+        tri(bahu, siku, ujung[3], A);
+        for (let k = 0; k < 3; k++) {
+          const p = ujung[k], q = ujung[k + 1], lekuk = tambah(tambah(p, tambah(q, p, -1), .5), tambah(siku, tambah(p, tambah(q, p, -1), .5), -1), .28);
+          tri(siku, p, lekuk, A); tri(siku, lekuk, q, A);
+        }
+        bilah(bahu, siku, .2, C, false, .16, .5);
+        for (const p of ujung.slice(0, 3)) { bilah(siku, p, .12, E, false, .1, .3); bilah(tambah(siku, tambah(p, siku, -1), .8), tambah(siku, tambah(p, siku, -1), 1.12), .08, '#fff4d8'); }
+        bilah(siku, V(2.5, 2.4, -2.3), .1, '#fff4d8');
+      }, .09, 1.8);
     });
   }
   return T;
