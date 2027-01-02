@@ -2952,7 +2952,7 @@ function renderProfile() {
   if (ptab === 'Profil') {
     html += `<label class="k t" ${at(15.5, 5, 10, 10)} style="padding:0"><svg class="${FRAMES[prof.frame][3] ? 'glow' : ''}" viewBox="0 0 80 80" style="${tint(FRAMES[prof.frame])};position:absolute;left:15.5em;top:5em;width:10em;height:10em;box-sizing:border-box;border:.2em solid ${col};border-radius:1em;box-shadow:0 0 1em ${col}">${face(prof.av)}${ring(FRAMES[prof.frame], 9)}</svg></label>`;
     html = html.replace(/<label[^>]*>/, `<label class="a t" ${at(15.5, 5, 10, 10)}>`).replace(/position:absolute;left:15.5em;top:5em;width:10em;height:10em;/, 'width:100%;height:100%;').replace('</svg></label>', `</svg><input type="file" accept="image/*" hidden><div style="text-align:center"><b>Lv.${lv}</b> · ganti foto</div></label>`);
-    html += `<div class="a" ${at(26.5, 5, 25, 11)}><input data-f="name" maxlength="16" style="font-size:2em;font-weight:800"><div class="t" data-go="copy" style="margin:.4em 0">ID: ${prof.id} ${ic('copy')}</div><input data-f="motto" maxlength="40" style="font-size:1.05em"></div>
+    html += `<div class="a" ${at(26.5, 5, 25, 11)}><input data-f="name" maxlength="16" style="font-size:2em;font-weight:800"><div class="t" data-go="copy" style="margin:.4em 0">ID: ${String(prof.id) === '24174644' ? 'DEVELOPER' : prof.id} ${ic('copy')}</div><input data-f="motto" maxlength="40" style="font-size:1.05em"></div>
     <div class="k" ${at(54, 4.8, 25, 6)}><span style="float:left;font-size:2.4em;margin-right:.2em">${ic('rank')}</span><h4>${rank} · ${TITLES[prof.title][0]}</h4><b>Lv.${lv}</b> <small>${save.kills % 10}/10</small><progress max="10" value="${save.kills % 10}"></progress></div>
     <div class="k" ${at(54, 11.4, 25, 9)}><h4>Statistik Utama</h4>${stats}</div>
     <div class="k t" data-go="Pencapaian" ${at(54, 21, 25, 6.8)}><h4>Pencapaian</h4><div style="display:grid;grid-template-columns:repeat(4,1fr);font-size:.85em">${BADGES.slice(0, 4).map(b => badge(b)).join('')}</div></div>
@@ -2988,7 +2988,7 @@ page.onclick = e => {
   const go = e.target.closest('[data-go]')?.dataset.go;
   if (!go) return;
   if (go === 'close') openProfile(false);
-  else if (go === 'copy') navigator.clipboard?.writeText(String(prof.id)).catch(() => {});
+  else if (go === 'copy') navigator.clipboard?.writeText(String(prof.id) === '24174644' ? 'DEVELOPER' : String(prof.id)).catch(() => {});
   else if (go === 'Pengaturan') openPanel('profile');
   else if (go === 'Hangar') { openProfile(false); hangar(true); }
   else { ptab = go; renderProfile(); }
