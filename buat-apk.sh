@@ -11,6 +11,10 @@ mkdir -p "$A/java/id/jsjetak/orbit" "$A/res/drawable-nodpi" "$A/assets"
 cp index.html manifest.json icon-192.png icon-512.png latar-lobi.jpg bumi-*.jpg "$A/assets/"
 cp icon-512.png "$A/res/drawable-nodpi/icon.png"
 
+# Intro studio: file .mp4 di repo otomatis diputar saat game dibuka
+v="$(ls *.mp4 2>/dev/null | head -n1 || true)"
+if [ -n "$v" ]; then mkdir -p "$A/res/raw"; cp "$v" "$A/res/raw/intro.mp4"; fi
+
 # Simpan pustaka di dalam APK supaya tidak perlu diunduh saat game dibuka
 for url in \
   https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js \
@@ -116,6 +120,7 @@ import android.view.WindowManager;
 import android.webkit.*;
 import android.widget.FrameLayout;
 import android.widget.Toast;
+import android.widget.VideoView;
 import java.io.*;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -127,6 +132,9 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> pilihFile;
     private long tekanKembali;
+    private View layarIntro;
+    private VideoView intro;
+    private int posisiIntro;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -210,7 +218,37 @@ public class MainActivity extends Activity {
             if (r - l != or - ol || b - t != ob - ot) web.postDelayed(segarkan, 200);
         });
         setContentView(bingkai);
+        putarIntro(bingkai);
         web.loadUrl("https://" + HOST + "/index.html");
+    }
+
+    // Intro diputar di atas game; game tetap memuat di belakangnya. Ketuk layar untuk melewati.
+    private void putarIntro(FrameLayout bingkai) {
+        int id = getResources().getIdentifier("intro", "raw", getPackageName());
+        if (id == 0) return;
+        FrameLayout layar = new FrameLayout(this);
+        layar.setBackgroundColor(0xFF000000);
+        intro = new VideoView(this);
+        layar.addView(intro, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT, android.view.Gravity.CENTER));
+        intro.setOnCompletionListener(m -> tutupIntro());
+        intro.setOnErrorListener((m, a, b) -> { tutupIntro(); return true; });
+        layar.setOnTouchListener((v, e) -> { tutupIntro(); return true; });
+        layarIntro = layar;
+        bingkai.addView(layar);
+        intro.setVideoURI(Uri.parse("android.resource://" + getPackageName() + "/" + id));
+        intro.start();
+        layar.postDelayed(this::tutupIntro, 15000);
+    }
+
+    private void tutupIntro() {
+        if (layarIntro == null) return;
+        View v = layarIntro;
+        layarIntro = null;
+        intro.stopPlayback();
+        intro = null;
+        ((FrameLayout) v.getParent()).removeView(v);
+        web.post(segarkan);
     }
 
     @Override
@@ -309,10 +347,10 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onPause() { web.onPause(); super.onPause(); }
+    protected void onPause() { if (intro != null) { posisiIntro = intro.getCurrentPosition(); intro.pause(); } web.onPause(); super.onPause(); }
 
     @Override
-    protected void onResume() { super.onResume(); web.onResume(); }
+    protected void onResume() { super.onResume(); web.onResume(); if (intro != null && posisiIntro > 0) { intro.seekTo(posisiIntro); intro.start(); } }
 }
 J
 
