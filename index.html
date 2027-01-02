@@ -547,7 +547,7 @@ const A = earth(1, 0x3399ff), B = earth(20, 0xff7744);
 const ship = new THREE.Group();
 const phong = (color, extra) => new THREE.MeshPhongMaterial(Object.assign({ color, specular: 0x88ccff, shininess: 90, flatShading: true, side: THREE.DoubleSide }, extra));
 // kaca semua pesawat: hitam mengkilap
-const kacaHitam = phong(0x030406, { specular: 0xffffff, shininess: 220, flatShading: false });
+const kacaHitam = phong(0x0b2438, { specular: 0xffffff, shininess: 220, flatShading: false });
 const hull = phong(0xb9c6da, { emissive: 0x111826 }), dark = phong(0x273149, { emissive: 0x070a12 }), accent = phong(0xff8a2a, { emissive: 0x331500 });
 const neon = new THREE.MeshBasicMaterial({ color: 0x55f0ff });
 const glow = o => new THREE.MeshBasicMaterial({ color: 0x3fbfff, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -562,7 +562,7 @@ function cincinHalus(hw, t, b) {
   return [...kanan, ...kanan.slice(1, -1).reverse().map(([x, v]) => [-x, v])];
 }
 // normal dihaluskan pada lengkungan, tetapi sudut lebih dari ~35 derajat dibiarkan tajam
-function normalTajam(geo) {
+function normalTajam(geo, batas = .82) {
   const p = geo.attributes.position, muka = [], titik = new Map(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   const kunci = i => `${Math.round(p.getX(i) * 500)},${Math.round(p.getY(i) * 500)},${Math.round(p.getZ(i) * 500)}`;
   for (let i = 0; i < p.count; i += 3) {
@@ -574,7 +574,7 @@ function normalTajam(geo) {
   const n = new Float32Array(p.count * 3), jumlah = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     const f = muka[i / 3 | 0]; jumlah.set(0, 0, 0);
-    for (const g of titik.get(kunci(i))) { const d = f.arah.dot(g.arah); if (Math.abs(d) > .82) jumlah.addScaledVector(g.luas, d < 0 ? -1 : 1); }
+    for (const g of titik.get(kunci(i))) { const d = f.arah.dot(g.arah); if (Math.abs(d) > batas) jumlah.addScaledVector(g.luas, d < 0 ? -1 : 1); }
     jumlah.normalize().toArray(n, i * 3);
   }
   geo.setAttribute('normal', new THREE.BufferAttribute(n, 3)); return geo;
@@ -2493,8 +2493,6 @@ function rangka(i) {
       bilah(a, b, .36, k % 2 ? A : C, false, .08, .55); bilah(tambah(a, [0, .1, 0]), tambah(b, [0, .03, 0]), .07, k % 2 ? E : A, false, .05);
       bilah(tambah(a, tambah(b, a, -1), .68), b, .13, N, true, .1, .4);
     }), .08);
-    bilah([s * .35, .35, 2.4], [s * 1.6, .55, 5.4], .34, A); bilah([s * .4, .42, 2.6], [s * 1.5, .62, 5], .08, E);
-    if (s > 0) bilah([0, .45, 2.2], [0, .7, 5.9], .36, C);
   });
   if (i === 1) kedua(s => { // Elang: sayap delta besar menyapu ke belakang dengan ujung tegak
     kepak(s, () => {
@@ -2524,7 +2522,6 @@ function rangka(i) {
       });
       bilah([s * 1.2, .16, -.1], [s * 3.6, .42, .1], .2, A);
     }, .07, 1.7);
-    papan(s, [[.3, 2.5], [2.1, 4.2], [1.7, 4.6], [.3, 4]], A, 0, .3);
   });
   if (i === 5) kedua(s => { // Hantu: sayap siluman gelap menyatu dengan badan, tepi belakang bergerigi
     kepak(s, () => {
@@ -2566,9 +2563,6 @@ function rangka(i) {
         papan(s, [[3.4, .95], [4.7, 2], [4.5, 2.7], [3.3, 1.95]], A, -.22, -.04);
         garis(s, [[1, -1], [4.7, 2]], A, -.22, .14, false, -.02);
       });
-      if (s > 0) { // ekor hiu tegak
-        bilah([0, .2, 2.8], [0, 2.1, 5.3], .09, A, false, .5, .35); bilah([0, .1, 2.8], [0, -1.2, 4.8], .08, C, false, .36, .35);
-      }
     });
     gerak('ayun', [0, .55, -.2], { amp: .07, v: 3 }, () => { bilah([0, .55, -.2], [0, 2.7, 2.6], .09, C, false, .5, .3); bilah([0, .8, .5], [0, 2.35, 2.35], .04, N, true, .34, .3); });
   }
@@ -2621,7 +2615,7 @@ function pesawatHalus(i) {
     }
     return Object.values(grup).map(({ jenis, g, p, c }) => {
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-      if (jenis === 'neon') geo.computeVertexNormals(); else normalTajam(geo);
+      if (jenis === 'neon') geo.computeVertexNormals(); else normalTajam(geo, jenis === 'kaca' ? .25 : .82);
       return [geo, jenis, g];
     });
   })();
@@ -4064,8 +4058,18 @@ const peta = new THREE.CanvasTexture(c); peta.wrapS = peta.wrapT = THREE.RepeatW
 // cat asli tetap dipakai, lalu ditambah pelat timbul: sambungan cekung, tepi berkilau, permukaan tidak rata
 const catLama = catPesawat;
 catPesawat = function (sh) {
+  if (this === kacaHitam) { // kaca: tanpa garis pelat, memantulkan langit dengan kilau tajam
+    sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', `
+      vec3 kV = normalize(vViewPosition), kR = reflect(-kV, normal);
+      float kF = pow(1. - clamp(abs(dot(normal, kV)), 0., 1.), 2.2);
+      vec3 langit = mix(vec3(.01, .04, .09), vec3(.35, .68, 1.), smoothstep(-.25, .85, kR.y));
+      float kilat = pow(max(dot(kR, normalize(vec3(.35, .75, .55))), 0.), 55.) + .6 * pow(max(dot(kR, normalize(vec3(-.65, .45, .35))), 0.), 22.);
+      float pita = smoothstep(.09, 0., abs(kR.y - .38));
+      gl_FragColor.rgb = gl_FragColor.rgb * .35 + langit * (.5 + .5 * kF) + vec3(.55, .85, 1.) * (kF * .7 + pita * .3) + vec3(kilat);
+      #include <tonemapping_fragment>`);
+    return;
+  }
   catLama.call(this, sh);
-  if (this === kacaHitam) return;
   sh.uniforms.pelat = { value: peta };
   sh.fragmentShader = 'uniform sampler2D pelat;\n' + sh.fragmentShader
     .replace('#include <map_fragment>', `#include <map_fragment>
