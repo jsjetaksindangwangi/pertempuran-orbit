@@ -2637,14 +2637,13 @@ const bahanApi = (kuat, pudar, inti) => new THREE.ShaderMaterial({
   vertexShader: `uniform float waktu; varying float t; varying vec3 q, n, v;
   void main() {
     t = position.z; vec3 p = position;
-    // lidah api bergoyang: makin ke ekor makin liar
-    float a = atan(p.y, p.x);
-    p.xy *= 1. + t * (.35 * sin(a * 3. + waktu * 17. - t * 11.) + .22 * sin(a * 5. - waktu * 29. + t * 19.));
-    p.x += t * t * .7 * sin(waktu * 13. - t * 7.); p.y += t * t * .7 * cos(waktu * 11. - t * 9.);
-    q = vec3(position.xy * 1.9, position.z * 4.5 - waktu * 8.);
+    // plasma berdenyut halus, ekornya sedikit bergelombang
+    p.xy *= 1. + .07 * sin(t * 26. - waktu * 30.) + .05 * t * sin(atan(p.y, p.x) * 4. + waktu * 19.);
+    p.x += t * t * .12 * sin(waktu * 11. - t * 8.);
+    q = vec3(position.xy * 2.4, position.z * 3. - waktu * 10.);
     vec4 m = modelViewMatrix * vec4(p, 1.); n = normalize(normalMatrix * normal); v = -m.xyz; gl_Position = projectionMatrix * m;
   }`,
-  fragmentShader: `uniform float kuat, pudar, inti; uniform vec3 warna; varying float t; varying vec3 q, n, v;
+  fragmentShader: `uniform float waktu, kuat, pudar, inti; uniform vec3 warna; varying float t; varying vec3 q, n, v;
   float h(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
   float derau(vec3 p) {
     vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -2652,61 +2651,42 @@ const bahanApi = (kuat, pudar, inti) => new THREE.ShaderMaterial({
                mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z);
   }
   void main() {
-    float d = derau(q) * .65 + derau(q * 2.3 + 7.) * .35;
-    float panas = clamp(1. - t * 1.15 + (d - .5) * 1.1 + inti, 0., 1.);
-    vec3 c = mix(vec3(.55, .03, 0.), vec3(1., .27, .02), smoothstep(.08, .4, panas));
-    c = mix(c, vec3(1., .72, .12), smoothstep(.4, .68, panas));
-    c = mix(c, vec3(1., .97, .82), smoothstep(.72, .98, panas));
-    c = mix(c, warna, .45 * smoothstep(.12, 0., t)); // sedikit warna mesin pesawat di mulut nozzle
+    float d = derau(q);
+    // cincin kejut khas semburan plasma, mengalir ke belakang
+    float cincin = pow(.5 + .5 * cos(t * 34. - waktu * 22.), 6.) * (1. - t);
+    float panas = clamp(inti * (1. - t) + cincin * .45 + (d - .5) * .35 * t, 0., 1.);
+    vec3 c = mix(warna, vec3(1.), panas);
     float tepi = abs(dot(normalize(n), normalize(v)));
-    float robek = smoothstep(t * .85 - .28, t * .85 + .12, d); // ekor api terkoyak jadi lidah-lidah
-    float a = kuat * pow(max(0., 1. - t), pudar) * mix(.15, 1., tepi) * robek;
+    float a = kuat * pow(max(0., 1. - t), pudar) * mix(.1, 1., tepi * tepi) * (.75 + .5 * d + .5 * cincin);
     gl_FragColor = vec4(c, a);
   }`,
   transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
 });
-const apiLuar = bahanApi(.9, .8, 0), apiDalam = bahanApi(1, 1.4, .35);
-const cahayaApi = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(dot), color: 0xff9a3a, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false });
-// percikan bara yang terlempar ke belakang
-const bahanBara = new THREE.PointsMaterial({ color: 0xffb347, size: .13, map: cahayaApi.map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-const BARA = 22;
-function buatBara() {
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BARA * 3), 3));
-  const m = new THREE.Points(g, bahanBara); m.frustumCulled = false; return m;
-}
-function gerakBara(m, r, panjang, benih) {
-  const pos = m.geometry.attributes.position, t = waktuApi.value;
-  for (let i = 0; i < BARA; i++) {
-    const u = (t * (1.3 + (i % 5) * .22) + i * .137 + benih) % 1, sebar = r * (.4 + u * 1.5);
-    pos.setXYZ(i, Math.sin(i * 12.9 + t * 3) * sebar * u, Math.cos(i * 7.3 + t * 4) * sebar * u, panjang * (.35 + u * 1.05));
-  }
-  pos.needsUpdate = true;
-}
-function pasangApi(i) { apiWarna = [0xff8a3a, 0x3fb4ff, 0xb45cff, 0x3fb4ff, 0x4f9dff, 0xff3a4a, 0xffd23c, 0xff3a5a][i]; }
+const apiLuar = bahanApi(.75, 1.1, 0), apiDalam = bahanApi(.95, 1.5, .95);
+const cahayaApi = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(dot), transparent: true, opacity: .6, blending: THREE.AdditiveBlending, depthWrite: false });
+function pasangApi(i) { apiWarna = [0xff6a2a, 0x2fa8ff, 0xa64cff, 0x2fa8ff, 0x3f8dff, 0xff2a40, 0xffc21c, 0xff2a55][i]; }
 function aturApi(dt, power) {
-  // daya naik-turun bertahap, jadi api memanjang dan memendek dengan mulus
+  // daya naik-turun bertahap, jadi semburan memanjang dan memendek dengan mulus
   apiDaya += (Math.max(0, Math.min(1.3, power || 0)) - apiDaya) * (1 - Math.exp(-5 * dt));
   apiTurbo += ((power >= .99 ? 1 : 0) - apiTurbo) * (1 - Math.exp(-6 * dt));
   const p = apiDaya, t = apiTurbo, mulut = ship.userData.nozzles || [];
   waktuApi.value = performance.now() / 1000 % 600;
   const warna = ship.userData.ecl ? 0xa855ff : mulut.length && mulut[0][3] !== .3 ? 0x3fbfff : apiWarna;
-  apiLuar.uniforms.warna.value.set(warna); apiDalam.uniforms.warna.value.set(warna);
+  apiLuar.uniforms.warna.value.set(warna); apiDalam.uniforms.warna.value.set(warna); cahayaApi.color.set(warna);
   while (apiGrup.children.length < mulut.length) {
     const g = new THREE.Group(), cahaya = new THREE.Sprite(cahayaApi);
-    g.add(new THREE.Mesh(bentukApi, apiLuar), new THREE.Mesh(bentukApi, apiDalam), cahaya, buatBara()); apiGrup.add(g);
+    g.add(new THREE.Mesh(bentukApi, apiLuar), new THREE.Mesh(bentukApi, apiDalam), cahaya); apiGrup.add(g);
   }
   apiGrup.visible = true;
-  const panjang = .9 + p * 2.4 + t * 6; // turbo: semburan panjang
+  const panjang = .8 + p * 2.2 + t * 8; // turbo: semburan panjang
   const nyala = Math.min(1, p * 5), w = waktuApi.value;
   apiGrup.children.forEach((g, i) => {
     const n = mulut[i]; g.visible = !!n && p > .02; if (!g.visible) return;
-    const r = (n[3] || .3) * nyala, kedip = 1 + .09 * Math.sin(w * 31 + i * 2) + .06 * Math.sin(w * 53 + i);
+    const r = (n[3] || .3) * nyala, denyut = 1 + .03 * Math.sin(w * 31 + i * 2);
     g.position.set(n[0], n[1], n[2]);
-    const [luar, dalam, cahaya, bara] = g.children;
-    luar.rotation.z = i * 2.1; dalam.rotation.z = i * 4.3;
-    luar.scale.set(r * 1.15, r * 1.15, panjang * kedip); dalam.scale.set(r * .6, r * .6, panjang * .6 * kedip);
-    cahaya.scale.setScalar(r * (2.6 + p + t * 2) * kedip); cahaya.position.z = .15;
-    gerakBara(bara, r, panjang, i * .31);
+    const [luar, dalam, cahaya] = g.children;
+    luar.scale.set(r, r, panjang * denyut); dalam.scale.set(r * .5, r * .5, panjang * .65 * denyut);
+    cahaya.scale.setScalar(r * (3 + p + t * 2) * denyut); cahaya.position.z = .12;
   });
 }
 // ===== GERAKAN AKSESORI PESAWAT =====
