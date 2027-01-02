@@ -547,7 +547,7 @@ const A = earth(1, 0x3399ff), B = earth(20, 0xff7744);
 const ship = new THREE.Group();
 const phong = (color, extra) => new THREE.MeshPhongMaterial(Object.assign({ color, specular: 0x88ccff, shininess: 90, flatShading: true, side: THREE.DoubleSide }, extra));
 // kaca semua pesawat: hitam mengkilap
-const kacaHitam = phong(0x0b2438, { specular: 0xffffff, shininess: 220, flatShading: false });
+const kacaHitam = phong(0x020203, { specular: 0xffffff, shininess: 220, flatShading: false });
 const hull = phong(0xb9c6da, { emissive: 0x111826 }), dark = phong(0x273149, { emissive: 0x070a12 }), accent = phong(0xff8a2a, { emissive: 0x331500 });
 const neon = new THREE.MeshBasicMaterial({ color: 0x55f0ff });
 const glow = o => new THREE.MeshBasicMaterial({ color: 0x3fbfff, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -4062,10 +4062,10 @@ catPesawat = function (sh) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', `
       vec3 kV = normalize(vViewPosition), kR = reflect(-kV, normal);
       float kF = pow(1. - clamp(abs(dot(normal, kV)), 0., 1.), 2.2);
-      vec3 langit = mix(vec3(.01, .04, .09), vec3(.35, .68, 1.), smoothstep(-.25, .85, kR.y));
+      vec3 langit = mix(vec3(.004), vec3(.11, .13, .16), smoothstep(-.1, .95, kR.y));
       float kilat = pow(max(dot(kR, normalize(vec3(.35, .75, .55))), 0.), 55.) + .6 * pow(max(dot(kR, normalize(vec3(-.65, .45, .35))), 0.), 22.);
       float pita = smoothstep(.09, 0., abs(kR.y - .38));
-      gl_FragColor.rgb = gl_FragColor.rgb * .35 + langit * (.5 + .5 * kF) + vec3(.55, .85, 1.) * (kF * .7 + pita * .3) + vec3(kilat);
+      gl_FragColor.rgb = gl_FragColor.rgb * .12 + langit + vec3(.5, .58, .68) * (kF * .35 + pita * .22) + vec3(kilat);
       #include <tonemapping_fragment>`);
     return;
   }
