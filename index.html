@@ -3088,7 +3088,7 @@ const mkThumb = () => new Promise(ok => {
 });
 const myCard = (t, ready) => {
   const i = save.use, lv = 1 + Math.floor(save.kills / 10);
-  return { n: prof.name, lv, rank: lv >= 30 ? 'Commander' : lv >= 15 ? 'Kapten' : lv >= 5 ? 'Letnan' : 'Kadet', av: prof.av, ph: thumb, fr: prof.frame, sh: i, fit: Object.values(save.fit[i] || {}), ready, t };
+  return { id: String(prof.id) === '24174644' ? 'DEVELOPER' : String(prof.id), n: prof.name, lv, rank: lv >= 30 ? 'Commander' : lv >= 15 ? 'Kapten' : lv >= 5 ? 'Letnan' : 'Kadet', av: prof.av, ph: thumb, fr: prof.frame, sh: i, fit: Object.values(save.fit[i] || {}), ready, t };
 };
 const b = (a, text, off) => `<div class="c${off ? ' off' : ''}" data-a="${a}">${text}</div>`;
 const input = (id, hint, max) => `<input id="${id}" placeholder="${hint}" maxlength="${max}" autocomplete="off">`;
@@ -3101,13 +3101,65 @@ const TABS = [['all', 'Semua Room', 'globe'], ['m0', 'Duel Bebas', 'boost'], ['m
 save.friends ||= [];
 save.sent ||= [];
 let minta = [], tabTeman = 'daftar';
-if (!save.fid) { save.fid = Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, 'X'); store(); }
-const sah = id => /^[A-Z0-9]{6}$/.test(id);
+const idKu = String(prof.id) === '24174644' ? 'DEVELOPER' : String(prof.id);
+store();
+const sah = id => /^(\d{8}|DEVELOPER)$/.test(id);
+// teman lama masih tersimpan dengan ID 6 huruf; diganti ke ID profil begitu dia terlihat memakai versi baru
+function pindah(u) {
+  if (!u.lama) return;
+  const x = save.friends.find(y => y.id === u.lama); if (!x) return;
+  save.friends = save.friends.filter(y => y === x || y.id !== u.id); x.id = u.id; store();
+}
 let hadir = null, kata = '', hasil = null, profil = '', undangAt = 0, datang = null;
 const sudah = new Set();
 const online = () => (hadir?.peers() || []).filter(x => !x.me && x.p.u && sah(x.p.u.id)).map(x => x.p);
-const kartuKu = () => ({ id: save.fid, n: String(prof.name).slice(0, 20) });
+const kartuKu = () => ({ id: idKu, n: String(prof.name).slice(0, 20), lama: save.fid });
+const profilKu = () => {
+  const lv = 1 + Math.floor(save.kills / 10);
+  return { id: idKu, n: String(prof.name).slice(0, 20), lv, ti: prof.title, av: prof.av, ph: prof.av === -1 ? prof.photo : '', fr: prof.frame, mt: String(prof.motto).slice(0, 40),
+    k: save.kills, g: save.pulls, pw: powerOf(save.use), sh: save.use, own: save.owned.length, part: save.parts.length, bd: BADGES.map(x => x[3]() ? 1 : 0) };
+};
+const lengkap = new Map();
+let terkirim = '', lihat = '';
+function muat(id) {
+  if (!db || !sah(id)) return;
+  lengkap.set(id, lengkap.get(id) || null);
+  db.ref('rooms/dbprofil/' + id).once('value').then(s => {
+    try { const d = JSON.parse(s.val()); if (d && d.id === id) lengkap.set(id, d); } catch (e) {}
+    if (lihat === id) gambarProfil();
+    sig = ''; if (view === 'friends' && ui.style.display === 'block') redraw();
+  }).catch(() => {});
+}
+const muka = d => {
+  const f = FRAMES[d?.fr] || FRAMES[0];
+  const isi = d && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(d.ph) ? `<image href="${d.ph}" width="80" height="80"/>` : `<rect width="80" height="80" fill="#0b2450"/><use href="#i-${AVATARS[d?.av] || 'pilot'}" x="6" y="6" width="68" height="68"/>`;
+  return `<svg class="muka${f[3] ? ' glow' : ''}" viewBox="0 0 80 80" style="${tint(f)};border:2px solid ${f[1]}">${isi}${ring(f, 9)}</svg>`;
+};
+const layar = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'pteman' }));
+function gambarProfil() {
+  const d = lengkap.get(lihat), u = [...online(), ...save.friends, ...minta, ...(hasil || [])].find(x => x.id === lihat) || {};
+  const on = online().some(p => p.u.id === lihat), baris = (a, v) => `<div class="r"><span>${a}</span><b>${v}</b></div>`;
+  let isi = `<p>${db ? 'Profil belum tersedia. Teman perlu membuka game versi terbaru.' : 'Server belum tersambung.'}</p>`;
+  if (d) {
+    const lv = +d.lv || 1, sh = FLEET[d.sh] ? +d.sh : 0, rank = lv >= 30 ? 'Commander' : lv >= 15 ? 'Kapten' : lv >= 5 ? 'Letnan' : 'Kadet';
+    isi = `<p class="motto">${esc(d.mt || '')}</p><p><b>Lv.${lv}</b> · ${rank} · ${(TITLES[d.ti] || TITLES[0])[0]}</p>
+    <div class="dua"><div><h4>Statistik</h4>${baris('Musuh jatuh', +d.k || 0)}${baris('Total undian', +d.g || 0)}${baris('Rating tempur', (+d.pw || 0).toLocaleString('id-ID'))}${baris('Koleksi', ((+d.own || 0) + (+d.part || 0)) + ' / ' + (FLEET.length + PARTS.length))}</div>
+    <div><h4>Pesawat Utama</h4>${thumbs[sh] ? `<img src="${thumbs[sh]}">` : ''}<p><b>${FLEET[sh][0]}</b> · ${planeRank(sh)}</p></div></div>
+    <h4>Pencapaian</h4><div class="medali">${BADGES.map((b, k) => `<div style="opacity:${d.bd?.[k] ? 1 : .3}">${ic(b[0])}<br>${b[1]}</div>`).join('')}</div>`;
+  }
+  layar.innerHTML = `<div class="kartu"><header>${muka(d)}<div><b>${esc(d?.n || u.n || 'Pilot')}</b><small>ID ${esc(lihat)} · ${on ? '● Online' : 'Offline'}</small></div><span data-tutup="1">✕</span></header>${isi}</div>`;
+  layar.style.display = 'flex';
+}
+function bukaProfil(id) {
+  if (!sah(id)) return;
+  lihat = id;
+  if (FLEET.some((f, k) => !thumbs[k])) { try { renderProfile(); } catch (e) {} }
+  gambarProfil(); muat(id);
+}
+layar.onclick = e => { if (e.target === layar || e.target.dataset.tutup) { lihat = ''; layar.style.display = 'none'; } };
 function siarkan() {
+  const d = JSON.stringify(profilKu());
+  if (db && d !== terkirim) { terkirim = d; db.ref('rooms/dbprofil/' + idKu).set(d).catch(() => {}); }
   const u = kartuKu(), k = JSON.stringify(u);
   if (k === profil || !hadir) return;
   profil = k; hadir.set({ u });
@@ -3120,14 +3172,16 @@ async function cariPemain() {
   try {
     if (db) (await db.ref('rooms/dbusers').once('value')).forEach(c => { try { const u = JSON.parse(c.val()); if (sah(u.id)) semua.set(u.id, u); } catch (e) {} });
     for (const p of online()) semua.set(p.u.id, p.u);
-    hasil = [...semua.values()].filter(u => u.id !== save.fid && (u.id.toLowerCase() === q || String(u.n).toLowerCase().includes(q))).slice(0, 20);
+    semua.forEach(pindah);
+    hasil = [...semua.values()].filter(u => u.id !== idKu && (u.id.toLowerCase() === q || String(u.n).toLowerCase().includes(q))).slice(0, 20);
     msg = hasil.length ? '' : 'Pemain tidak ditemukan.';
   } catch (e) { msg = 'Pencarian gagal. Cek koneksi atau Rules Firebase.'; }
   render();
 }
 function barisPemain(u, tombol) {
   const on = online().some(p => p.u.id === u.id);
-  return `<div class="row">${ic('pilot')}<div class="nama"><b>${esc(u.n)}</b><small>ID ${esc(u.id)} · ${on ? '● Online' : 'Offline'}</small></div>${tombol}</div>`;
+  if (sah(u.id) && !lengkap.has(u.id)) muat(u.id);
+  return `<div class="row"><div class="orang" data-p="${esc(u.id)}">${muka(lengkap.get(u.id))}<div class="nama"><b>${esc(u.n)}</b><small>${sah(u.id) ? 'ID ' + esc(u.id) + ' · ' + (on ? '● Online' : 'Offline') : 'Menunggu teman memperbarui game'}</small></div></div>${tombol}</div>`;
 }
 function temanView() {
   const f = id => save.friends.find(x => x.id === id);
@@ -3137,17 +3191,17 @@ function temanView() {
   let isi;
   if (tabTeman === 'daftar') isi = save.friends.map(x => {
     const p = online().find(o => o.u.id === x.id), u = p ? p.u : x;
-    return barisPemain(u, (!x.ok ? b('tambah:' + x.id, save.sent.includes(x.id) ? 'Menunggu diterima' : 'Kirim permintaan') : net ? b('undang:' + x.id, 'Undang', !p) : '') + b('hapus:' + x.id, 'Hapus'));
+    return barisPemain(u, (!sah(x.id) ? '' : !x.ok ? b('tambah:' + x.id, save.sent.includes(x.id) ? 'Menunggu diterima' : 'Kirim permintaan') : net ? b('undang:' + x.id, 'Undang', !p) : '') + b('hapus:' + x.id, 'Hapus'));
   }).join('') || '<p>Belum ada teman. Buka tab Tambah Teman.</p>';
   else if (tabTeman === 'minta') isi = minta.map(u => barisPemain(u, b('terima:' + u.id, 'Terima') + b('tolak:' + u.id, 'Tolak'))).join('') || '<p>Belum ada permintaan pertemanan.</p>';
   else isi = `<div class="g">${input('mpfind', 'ID atau nickname', 20).replace('<input', `<input value="${esc(kata)}"`)}${b('cari', 'Cari')}</div>` + (hasil ? hasil.map(u => barisPemain(u, tombolMinta(u.id))).join('') : '<p>Cari teman lewat ID atau nickname.</p>');
-  return `<h2>TEMAN</h2><p>ID kamu: <b>${esc(save.fid)}</b> · Nickname: <b>${esc(prof.name)}</b></p>
+  return `<h2>TEMAN</h2><p>ID kamu: <b>${esc(idKu)}</b> · Nickname: <b>${esc(prof.name)}</b></p>
   <div class="g">${tabs}</div><div class="rb-teman">${isi}</div>
   <div class="g">${b('salinid', ic('copy') + 'Salin ID')}${b(net ? 'v:lobby' : 'close', ic('back') + 'Kembali')}</div>`;
 }
 // ---- permintaan pertemanan: tersimpan di server, jadi sampai walau teman sedang offline ----
-const kirimKe = (to, jenis) => db.ref('rooms/dbfr-' + to + '/' + save.fid).set(JSON.stringify({ t: jenis, id: save.fid, n: String(prof.name).slice(0, 20) }));
-const hapusKotak = id => db.ref('rooms/dbfr-' + save.fid + '/' + id).remove().catch(() => {});
+const kirimKe = (to, jenis) => db.ref('rooms/dbfr-' + to + '/' + idKu).set(JSON.stringify({ t: jenis, id: idKu, n: String(prof.name).slice(0, 20) }));
+const hapusKotak = id => db.ref('rooms/dbfr-' + idKu + '/' + id).remove().catch(() => {});
 function jadiTeman(id, n) {
   const x = save.friends.find(y => y.id === id);
   if (x) { x.n = n; x.ok = 1; } else save.friends.push({ id, n, ok: 1 });
@@ -3173,7 +3227,7 @@ async function jawab(id, terima) {
   catch (e) { msg = 'Gagal. Cek koneksi internet.'; }
   render();
 }
-if (db) db.ref('rooms/dbfr-' + save.fid).on('value', snap => {
+if (db) db.ref('rooms/dbfr-' + idKu).on('value', snap => {
   const baru = [];
   snap.forEach(c => {
     try {
@@ -3201,7 +3255,8 @@ setInterval(() => {
   if (undangAt && Date.now() - undangAt > 30000) { undangAt = 0; hadir?.set({ inv: null }); }
   if (match && view === 'arena') return;
   for (const p of online()) {
-    const v = p.inv; if (!v || v.to !== save.fid || !/^[A-Z0-9]{5}$/.test(v.code) || sudah.has(p.u.id + v.t) || v.code === (net ? code : '')) continue;
+    pindah(p.u);
+    const v = p.inv; if (!v || v.to !== idKu || !/^[A-Z0-9]{5}$/.test(v.code) || sudah.has(p.u.id + v.t) || v.code === (net ? code : '')) continue;
     sudah.add(p.u.id + v.t); datang = v;
     kotak.innerHTML = `<b>${esc(p.u.n)}</b> mengundang ke room ${v.code}${v.lock ? '<input placeholder="Password" maxlength="12">' : ''}<span data-u="ya">Gabung</span><span data-u="tidak">Tolak</span>`;
     kotak.style.display = 'flex';
@@ -3232,7 +3287,7 @@ function render() {
     const ms = members(), c = me().p.cfg, host = ms[0]?.me, can = ms.length >= 2 && ms.slice(1).every(x => x.p.m.ready);
     h = `<h2>${esc(c.name)} · KODE ${code}</h2><div class="g">${settings(c, host)}</div><div class="g">${Array.from({ length: +c.max }, (_, k) => {
       const x = ms[k]; if (!x) return '<div class="c off">Slot kosong</div>'; const m = x.p.m;
-      return `<div class="c"><svg class="${(FRAMES[m.fr] || FRAMES[0])[3] ? 'glow' : ''}" viewBox="0 0 80 80" style="${tint(FRAMES[m.fr] || FRAMES[0])};width:40px;height:40px;vertical-align:middle;border-radius:8px;border:2px solid ${(FRAMES[m.fr] || FRAMES[0])[1]}">${/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(m.ph) ? `<image href="${m.ph}" width="80" height="80"/>` : `<use href="#i-${AVATARS[m.av] || 'pilot'}" x="6" y="6" width="68" height="68"/>`}${ring(FRAMES[m.fr] || FRAMES[0], 9)}</svg> ${esc(m.n)}${k ? '' : ' ' + ic('crown')}<br>Lv.${+m.lv} ${esc(m.rank)} · ${FLEET[m.sh]?.[0] || '?'}<br><span style="color:${!k || m.ready ? '#4ade80' : '#ffb04a'}">${!k ? 'HOST' : m.ready ? 'SIAP' : 'BELUM SIAP'}</span></div>`;
+      return `<div class="c" data-p="${esc(m.id || '')}"><svg class="${(FRAMES[m.fr] || FRAMES[0])[3] ? 'glow' : ''}" viewBox="0 0 80 80" style="${tint(FRAMES[m.fr] || FRAMES[0])};width:40px;height:40px;vertical-align:middle;border-radius:8px;border:2px solid ${(FRAMES[m.fr] || FRAMES[0])[1]}">${/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(m.ph) ? `<image href="${m.ph}" width="80" height="80"/>` : `<use href="#i-${AVATARS[m.av] || 'pilot'}" x="6" y="6" width="68" height="68"/>`}${ring(FRAMES[m.fr] || FRAMES[0], 9)}</svg> ${esc(m.n)}${k ? '' : ' ' + ic('crown')}<br>Lv.${+m.lv} ${esc(m.rank)} · ${FLEET[m.sh]?.[0] || '?'}<br><span style="color:${!k || m.ready ? '#4ade80' : '#ffb04a'}">${!k ? 'HOST' : m.ready ? 'SIAP' : 'BELUM SIAP'}</span></div>`;
     }).join('')}</div><div class="g">${b('invite', ic('invite') + 'UNDANG TEMAN')}${b('copy', ic('copy') + 'SALIN KODE')}${host ? b('start', ic('boost') + 'MULAI PERTEMPURAN', !can) : b('ready', me().p.m.ready ? 'BATAL SIAP' : ic('check') + 'SIAP')}${b('leave', 'KELUAR RUANGAN')}</div>`;
   } else if (view === 'result') h = `<h2>HASIL PERTANDINGAN</h2><h2 style="color:#ffd23c">${!match.table[0]?.[1] ? 'SERI · belum ada kill' : match.table.filter(r => r[1] === match.table[0][1]).length > 1 ? 'SERI' : 'PEMENANG: ' + esc(match.table[0][0])}</h2>${match.table.map(([n, s], k) => `<div class="c" style="margin-bottom:5px">${k + 1}. ${esc(n)} — ${+s} kill</div>`).join('')}<div class="g">${b('lobby', 'KEMBALI KE LOBI')}${b('leave', 'KELUAR RUANGAN')}</div>`;
   ui.innerHTML = h + note;
@@ -3260,6 +3315,7 @@ async function enter(c, pass, create) {
   } catch (e) { net = null; msg = 'Gagal tersambung. Coba lagi.'; render(); }
 }
 ui.onclick = async e => {
+  const o = e.target.closest('[data-p]'); if (o) return bukaProfil(o.dataset.p);
   const a = e.target.closest('[data-a]'); if (!a || a.classList.contains('off')) return;
   const [act, arg] = a.dataset.a.split(':'), val = id => ui.querySelector('#' + id)?.value.trim() || '';
   if (act === 'close') ui.style.display = 'none';
@@ -3271,7 +3327,7 @@ ui.onclick = async e => {
   else if (act === 'terima') jawab(arg, true);
   else if (act === 'tolak') jawab(arg, false);
   else if (act === 'hapus') { save.friends = save.friends.filter(f => f.id !== arg); save.sent = save.sent.filter(y => y !== arg); store(); render(); }
-  else if (act === 'salinid') { try { await navigator.clipboard.writeText(save.fid); msg = 'ID tersalin.'; } catch (e) { msg = 'ID kamu: ' + save.fid; } render(); }
+  else if (act === 'salinid') { try { await navigator.clipboard.writeText(idKu); msg = 'ID tersalin.'; } catch (e) { msg = 'ID kamu: ' + idKu; } render(); }
   else if (act === 'undang' && net) { undangAt = Date.now(); hadir?.set({ inv: { to: arg, code, t: undangAt, lock: !!me().p.cfg.pass } }); msg = 'Undangan dikirim.'; render(); }
   else if (act === 'invite') show('friends');
   else if (act === 'set') {
@@ -3791,6 +3847,12 @@ svg.ic:not(:has(image)),button:not(.big)>svg:not(:has(image)),.card>svg,.nav>svg
 </style>
 <style>
 #mp .rb-teman .row{display:flex;align-items:center;gap:10px;padding:6px;margin-bottom:5px;border:1px solid #b4c6d933}
+#mp .rb-teman .row .orang{display:flex;flex:1;min-width:0;align-items:center;gap:10px;cursor:pointer}#mp .rb-teman .muka{width:40px;height:40px;flex:none;border-radius:8px}
+#pteman{visibility:visible!important;position:fixed;inset:0;z-index:41;display:none;align-items:center;justify-content:center;background:#000c;color:#eef2f5;font:600 13px Saira,system-ui,sans-serif;pointer-events:auto}
+#pteman .kartu{width:min(620px,94vw);max-height:92vh;overflow:auto;box-sizing:border-box;padding:12px 16px;background:#070b11fa;border:1px solid #b4c6d933;border-top:2px solid #e8762c;touch-action:pan-y}
+#pteman header{display:flex;align-items:center;gap:12px}#pteman header div{flex:1;min-width:0}#pteman header b{display:block;font-size:20px}#pteman header span{padding:6px 12px;font-size:18px;cursor:pointer}#pteman .muka{width:64px;height:64px;border-radius:10px}
+#pteman .dua{display:grid;grid-template-columns:1fr 1fr;gap:16px}#pteman .r{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #ffffff1c}#pteman h4{margin:8px 0 4px;color:#9fd4ff}#pteman p{margin:6px 0}#pteman img{width:100%;max-height:90px;object-fit:contain}#pteman .motto{font-style:italic;opacity:.8}
+#pteman .medali{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;text-align:center;font-size:11px}#pteman .medali .ic{width:2em;height:2em}
 #mp .rb-teman .row .ic{width:1.6em;height:1.6em}#mp .rb-teman .nama{flex:1;min-width:0}#mp .rb-teman small{display:block;opacity:.7}
 #undangan{visibility:visible!important;position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:40;display:none;gap:10px;align-items:center;padding:8px 12px;background:#070b11f5;border:1px solid #b4c6d933;border-top:2px solid #e8762c;color:#eef2f5;font:500 14px Saira,system-ui,sans-serif;white-space:nowrap}
 #undangan span{padding:5px 12px;border:1px solid #b4c6d966;cursor:pointer;pointer-events:auto}#undangan input{width:7em;touch-action:auto;user-select:text}
