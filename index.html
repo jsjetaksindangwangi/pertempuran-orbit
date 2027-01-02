@@ -246,7 +246,7 @@ body:has(#menu:is(.hg,.gc,.pf,.lg)) #mutebtn,body.menu:has(#modal[style*="flex"]
 <button id="shop" class="nav"><svg viewBox="0 0 48 48"><use href="#i-shop"/></svg>TOKO</button>
 <button id="mission" class="nav"><svg viewBox="0 0 48 48"><use href="#i-mission"/></svg>MISI</button>
 <button id="news" class="nav"><svg viewBox="0 0 48 48"><use href="#i-news"/></svg>KABAR</button>
-<div id="hangar"><div id="plat" hidden><i>★★★★★</i><b>FENIX ECLIPSE</b><small>Pesawat Mythic dengan teknologi luar angkasa terdepan!</small></div><button id="back" aria-label="Kembali"><svg viewBox="0 0 48 48"><use href="#i-back"/></svg></button><div class="mini"><b>DUA BUMI</b><small>PERTEMPURAN ORBIT</small></div><div id="tabs"><button data-tab="hangar"><svg viewBox="0 0 48 48"><use href="#i-ship"/></svg>HANGAR</button><button data-tab="upgrade"><svg viewBox="0 0 48 48"><use href="#i-upgrade"/></svg>UPGRADE</button><button data-tab="skin"><svg viewBox="0 0 48 48"><use href="#i-custom"/></svg>KUSTOMISASI</button><button data-tab="bag"><svg viewBox="0 0 48 48"><use href="#i-bag"/></svg>INVENTARIS</button></div><div id="info"><div id="card"></div></div><div id="strip"><button class="arrow" id="prev" aria-label="Sebelumnya"><svg viewBox="0 0 48 48"><use href="#i-back"/></svg></button><div id="fleet"></div><button class="arrow" id="nxt" aria-label="Berikutnya"><svg viewBox="0 0 48 48"><use href="#i-next"/></svg></button></div><button id="detail" class="act"><svg viewBox="0 0 48 48"><use href="#i-detail"/></svg>DETAIL</button><button id="goup" class="act"><svg viewBox="0 0 48 48"><use href="#i-upgrade"/></svg>UPGRADE</button><button id="go"><span>MULAI ››</span></button></div>
+<div id="hangar"><div id="plat" hidden><i>★★★★★</i><b>FENIX ECLIPSE</b><small>Pesawat Mythic dengan teknologi luar angkasa terdepan!</small></div><button id="back" aria-label="Kembali"><svg viewBox="0 0 48 48"><use href="#i-back"/></svg></button><div class="mini"><b>DUA BUMI</b><small>PERTEMPURAN ORBIT</small></div><div id="tabs"><button data-tab="hangar"><svg viewBox="0 0 48 48"><use href="#i-ship"/></svg>HANGAR</button><button data-tab="upgrade"><svg viewBox="0 0 48 48"><use href="#i-upgrade"/></svg>UPGRADE</button><button data-tab="skin"><svg viewBox="0 0 48 48"><use href="#i-custom"/></svg>KUSTOMISASI</button></div><div id="info"><div id="card"></div></div><div id="strip"><button class="arrow" id="prev" aria-label="Sebelumnya"><svg viewBox="0 0 48 48"><use href="#i-back"/></svg></button><div id="fleet"></div><button class="arrow" id="nxt" aria-label="Berikutnya"><svg viewBox="0 0 48 48"><use href="#i-next"/></svg></button></div><button id="detail" class="act"><svg viewBox="0 0 48 48"><use href="#i-detail"/></svg>DETAIL</button><button id="goup" class="act"><svg viewBox="0 0 48 48"><use href="#i-upgrade"/></svg>UPGRADE</button><button id="go"><span>MULAI ››</span></button></div>
 <div id="gacha"><button id="gback" class="corner" aria-label="Kembali"><svg viewBox="0 0 48 48"><use href="#i-back"/></svg></button><div class="mini"><b>DUA BUMI</b><small>PERTEMPURAN ORBIT</small></div><button id="ghome" aria-label="Beranda"><svg viewBox="0 0 48 48"><use href="#i-home"/></svg></button><div id="gtitle"><h2>GACHA PESAWAT</h2><p>Dapatkan pesawat Legendary</p></div><div id="cats"></div><div id="ginfo"><div id="gcard"></div></div><div id="gname"></div><div id="odds"></div><button id="draw1"></button><button id="draw10"></button><div id="bonus"></div><div id="toast" role="status"></div></div>
 <div id="reveal"><div id="portal"><i></i><i></i><i></i></div><div id="stage"></div><button id="skip">LEWATI</button></div>
 <div id="modal"><div id="box"><h2 id="mtitle"></h2>
@@ -1828,7 +1828,70 @@ for (const b of $('tabs').children) b.onclick = () => { tab = b.dataset.tab; ren
 $('detail').onclick = () => { tab = 'detail'; renderHangar(); };
 $('goup').onclick = () => { tab = 'upgrade'; renderHangar(); };
 const invbtn = el('div'); invbtn.id = 'invbtn'; invbtn.innerHTML = '<svg viewBox="0 0 48 48"><use href="#i-bag"/></svg>INVENTARIS'; $('menu').append(invbtn);
-invbtn.onclick = () => { start(); hangar(true); tab = 'bag'; renderHangar(); };
+const invUI = el('div'); invUI.id = 'inv'; document.body.append(invUI);
+let invCat = 'semua', invSel = '';
+const invKat = [['semua', 'Semua', 'bag'], ['kapal', 'Kapal', 'ship'], ['komponen', 'Komponen', 'wrench'], ['fragmen', 'Fragmen', 'gem'], ['warna', 'Warna', 'custom'], ['uang', 'Mata Uang', 'coin']];
+// hanya barang yang sudah dimiliki pemain (awal, beli, atau hasil gacha)
+function invBarang() {
+  const list = [], pakai = save.use, kelas = r => CLASS[r] || ['Mythic', '#d96bff'];
+  const gambar = src => src ? `<img src="${src}" alt="">` : ic('ship');
+  save.owned.forEach(k => {
+    if (!FLEET[k]) return; const c = kelas(planeRank(k));
+    list.push({ id: 's' + k, cat: 'kapal', nama: FLEET[k][0], jenis: 'Kapal · ' + c[0], warna: c[1], img: gambar(thumbs[k]), n: 1, ket: 'Pesawat tempur milikmu.', sumber: 'Pesawat awal, Gacha, atau Toko', guna: 'Dipakai bertempur',
+      aksi: [k === pakai ? 'Sedang dipakai' : 'Gunakan', k !== pakai, () => equip(k)] });
+  });
+  PARTS.forEach(([id, nama, slot, cls, fits]) => {
+    const c = kelas(cls), punya = save.bp[id] || 0;
+    if (save.parts.includes(id)) {
+      const fit = save.fit[pakai] || {}, on = fit[slot] === id, cocok = fits.includes(pakai);
+      list.push({ id: 'k' + id, cat: 'komponen', nama, jenis: slot + ' · ' + c[0], warna: c[1], img: gambar(partImg(id)), n: 1, ket: `Komponen pesawat untuk bagian ${slot.toLowerCase()}.`, sumber: 'Dirakit dari fragmen', guna: 'Dipasang di pesawat yang dipakai: ' + FLEET[pakai][0],
+        aksi: [on ? 'Lepas' : cocok ? 'Pasang' : 'Tak cocok', on || cocok, () => { const f = save.fit[pakai] ||= {}; if (on) delete f[slot]; else f[slot] = id; dress(pakai); }] });
+    } else if (punya > 0) {
+      const perlu = BP_CONFIG.partNeed[cls];
+      list.push({ id: 'f' + id, cat: 'fragmen', nama: 'Fragmen ' + nama, jenis: slot + ' · ' + c[0], warna: c[1], img: gambar(partImg(id)), n: punya, ket: `Kumpulkan ${perlu} fragmen untuk merakit komponen ini. Sekarang ${punya}/${perlu}.`, sumber: 'Gacha dan hadiah', guna: 'Merakit ' + nama,
+        aksi: ['Rakit', punya >= perlu, () => { save.bp[id] -= perlu; save.parts.push(id); invSel = 'k' + id; }] });
+    }
+  });
+  FLEET.forEach(([nama], k) => {
+    const key = 'p' + k, punya = save.bp[key] || 0; if (punya <= 0 || save.owned.includes(k)) return;
+    const perlu = needOf(key), c = kelas(planeRank(k));
+    list.push({ id: 'f' + key, cat: 'fragmen', nama: 'Fragmen ' + nama, jenis: 'Fragmen kapal · ' + c[0], warna: c[1], img: gambar(thumbs[k]), n: punya, ket: `Kumpulkan ${perlu} fragmen untuk membuka ${nama}. Sekarang ${punya}/${perlu}.`, sumber: 'Gacha dan hadiah', guna: 'Membuka pesawat ' + nama,
+      aksi: ['Buka pesawat', punya >= perlu, () => { save.bp[key] -= perlu; save.owned.push(k); invSel = 's' + k; }] });
+  });
+  save.skins.forEach(k => {
+    const s = SKINS[k]; if (!s) return; const on = (save.skin[pakai] || 0) === k, hex = s[1] === null ? '#8fa3bd' : '#' + s[1].toString(16).padStart(6, '0');
+    list.push({ id: 'w' + k, cat: 'warna', nama: 'Warna ' + s[0], jenis: 'Cat badan pesawat', warna: hex, img: `<i style="background:${hex}"></i>`, n: 1, ket: 'Mengganti warna badan pesawat.', sumber: 'Gacha Skin atau Hangar', guna: 'Untuk pesawat yang dipakai: ' + FLEET[pakai][0],
+      aksi: [on ? 'Sedang dipakai' : 'Gunakan', !on, () => { save.skin[pakai] = k; dress(pakai); }] });
+  });
+  [['koin', 'Koin', save.coins, 'coin', 'Hadiah menjatuhkan musuh, misi, dan login', 'Gacha Epic, upgrade, dan toko'], ['permata', 'Permata', save.gems, 'gem', 'Misi, turnamen, dan gacha', 'Gacha Premium, skin, dan bingkai']].forEach(([id, nama, n, ikon, sumber, guna]) =>
+    list.push({ id: 'u' + id, cat: 'uang', nama, jenis: 'Mata uang', warna: '#ffd23c', img: ic(ikon), n, ket: `Saldo ${nama.toLowerCase()} kamu.`, sumber, guna }));
+  return list;
+}
+const ringkas = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e8 ? 0 : 1) + 'jt' : n >= 1e4 ? Math.floor(n / 1e3) + 'rb' : n;
+function invGambar() {
+  const semua = invBarang(), tampil = semua.filter(x => invCat === 'semua' || x.cat === invCat);
+  const pilih = tampil.find(x => x.id === invSel) || tampil[0]; invSel = pilih?.id || '';
+  const geser = invUI.querySelector('.isi')?.scrollTop || 0;
+  const kosong = Math.max(0, 20 - tampil.length) + (tampil.length > 20 ? (5 - tampil.length % 5) % 5 : 0);
+  invUI.innerHTML = `<header><div class="logo">${ic('globe')}<div><b>DUA BUMI</b><small>INVENTARIS</small></div></div><span>${ic('coin')} ${save.coins.toLocaleString('id-ID')}</span><span>${ic('gem')} ${save.gems.toLocaleString('id-ID')}</span><span class="lv">Lv.${1 + Math.floor(save.kills / 10)}</span><div class="x" data-x="1">✕</div></header>
+  <nav>${invKat.map(([k, t, i]) => `<div class="${k === invCat ? 'on' : ''}" data-c="${k}">${ic(i)}<b>${t}</b></div>`).join('')}</nav>
+  <main><div class="isi">${tampil.map(x => `<div class="kotak${x.id === invSel ? ' on' : ''}" data-i="${x.id}" style="--r:${x.warna}">${x.img}<small>${ringkas(x.n)}</small></div>`).join('')}${'<div class="kotak kosong">+</div>'.repeat(kosong)}</div>
+  <footer>${ic('bag')} Barang dimiliki: <b>${semua.length}</b></footer></main>
+  <aside>${pilih ? `<div class="atas"><div class="besar" style="--r:${pilih.warna}">${pilih.img}</div><div><h3>${pilih.nama}</h3><small style="color:${pilih.warna}">${pilih.jenis}</small></div></div><p>${pilih.ket}</p><div class="baris">Jumlah : <b>${pilih.n.toLocaleString('id-ID')}</b></div><div class="baris"><small>Sumber</small>${pilih.sumber}</div><div class="baris"><small>Kegunaan</small>${pilih.guna}</div>${pilih.aksi ? `<div class="aksi${pilih.aksi[1] ? '' : ' mati'}" data-a="1">${pilih.aksi[0]}</div>` : ''}` : '<p>Belum ada barang di kategori ini. Dapatkan lewat Gacha.</p>'}</aside>`;
+  invUI.querySelector('.isi').scrollTop = geser;
+  invUI.onclick = e => {
+    const t = e.target.closest('[data-x],[data-c],[data-i],[data-a]'); if (!t) return;
+    if (t.dataset.x) { invUI.style.display = 'none'; return; }
+    if (t.dataset.c) invCat = t.dataset.c;
+    else if (t.dataset.i) invSel = t.dataset.i;
+    else if (pilih?.aksi?.[1]) { pilih.aksi[2](); store(); refresh(); listFleet(); }
+    invGambar();
+  };
+}
+invbtn.onclick = () => {
+  if (kurang().length) { showcase(0); snapshots(); leaveStage(); showcase(0); }
+  invCat = 'semua'; invSel = ''; invUI.style.display = 'grid'; invGambar();
+};
 $('prev').onclick = () => $('fleet').scrollLeft -= 200; $('nxt').onclick = () => $('fleet').scrollLeft += 200;
 // geser ruang kosong untuk memutar pesawat
 let turnY = -2.3, grab = null;
@@ -2824,10 +2887,6 @@ let custView = 'warna';
 const hangarBase = renderHangar;
 renderHangar = function () {
   hangarBase();
-  if (tab === 'bag') {
-    PARTS.forEach(([id]) => { const p = el('p', ''); p.style.gridColumn = 'auto'; p.append(icon(partImg(id), '3.4em'), save.parts.includes(id) ? '' : `${save.bp[id] || 0}`); if (save.parts.includes(id)) p.insertAdjacentHTML('beforeend', ic('check')); $('card').append(p); });
-    fitPanels();
-  }
   if (tab !== 'skin') return;
   const card = $('card'), i = view3, has = save.owned.includes(i);
   const add = (text, on, act) => {
@@ -3749,6 +3808,18 @@ body.menu #menu:is(.hg,.gc,.pf,.lg) #invbtn{display:none}
 body.menu #menu #temanbtn{bottom:calc(env(safe-area-inset-bottom,0px) + 10px);height:36px;width:128px}
 body.menu #chatfab{left:calc(env(safe-area-inset-left,0px) + 12px);bottom:calc(env(safe-area-inset-bottom,0px) + 51px);width:128px;height:36px}
 @media(orientation:portrait){body.menu #menu #temanbtn{bottom:calc(env(safe-area-inset-bottom,0px) + 108px)}body.menu #chatfab{bottom:calc(env(safe-area-inset-bottom,0px) + 149px)}body.menu #menu #invbtn{left:12px}}
+/* layar inventaris */
+#inv{visibility:visible!important;position:fixed;inset:0;z-index:30;display:none;grid-template:auto minmax(0,1fr)/118px minmax(0,1fr) minmax(190px,30%);gap:8px;padding:8px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));box-sizing:border-box;background:linear-gradient(160deg,#04102bf7,#0a2a63f5 55%,#041230fa);color:#eaf6ff;font:600 12px Saira,system-ui,sans-serif;line-height:1.25;pointer-events:auto;user-select:none}
+#inv header{grid-column:1/-1;display:flex;align-items:center;gap:8px}#inv .logo{display:flex;align-items:center;gap:7px;margin-right:auto}#inv .logo .ic{width:30px;height:30px}#inv .logo b{display:block;font-size:16px;font-style:italic}#inv .logo small{color:#6fd6ff;letter-spacing:.2em;font-size:9px}
+#inv header>span{display:flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid #2f86e8;border-radius:14px;background:#061633}#inv header .ic{width:16px;height:16px}#inv header .lv{border-radius:6px}#inv .x{padding:4px 11px;border:1px solid #2f86e8;border-radius:6px;font-size:16px;cursor:pointer}
+#inv nav,#inv main,#inv aside{min-height:0;border:1px solid #2f86e8;border-radius:10px;background:#061633d9;box-shadow:0 0 10px #1e6fe055;box-sizing:border-box}
+#inv nav{display:flex;flex-direction:column;gap:3px;padding:6px;overflow-y:auto}#inv nav div{flex:1;min-height:30px;display:flex;align-items:center;gap:7px;padding:0 7px;border:1px solid transparent;border-radius:6px;cursor:pointer}#inv nav .ic{width:18px;height:18px}#inv nav .on{background:linear-gradient(90deg,#1f8fff,#1257c4);border-color:#7fd8ff}
+#inv main{display:flex;flex-direction:column;padding:7px}#inv .isi{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:58px;gap:6px;overflow-y:auto;align-content:start;touch-action:pan-y}
+#inv .kotak{position:relative;display:flex;align-items:center;justify-content:center;border:1px solid var(--r,#2f86e855);border-radius:8px;background:radial-gradient(circle,#123a7a,#071838);overflow:hidden;cursor:pointer}#inv .kotak.on{box-shadow:inset 0 0 0 2px #7fe8ff,0 0 10px #4fc8ff}#inv .kotak img{width:100%;height:100%;object-fit:contain}#inv .kotak .ic{width:34px;height:34px}#inv .kotak small{position:absolute;right:4px;bottom:2px;font-size:10px;text-shadow:0 0 3px #000,0 0 3px #000}
+#inv .kosong{border:1px solid #4f9dff33;color:#4f9dff66;font-size:20px;background:#08204a66;cursor:default}#inv i{width:60%;aspect-ratio:1;max-height:70%;border-radius:50%;box-shadow:inset -6px -6px 10px #0006}
+#inv footer{display:flex;align-items:center;gap:6px;padding-top:6px}#inv footer .ic{width:16px;height:16px}
+#inv aside{padding:9px 11px;overflow-y:auto;touch-action:pan-y}#inv .atas{display:flex;gap:9px;align-items:center}#inv .besar{width:86px;height:64px;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid var(--r);border-radius:8px;background:radial-gradient(circle,#1a4d9c,#071838)}#inv .besar img{width:100%;height:100%;object-fit:contain}#inv .besar .ic{width:44px;height:44px}#inv h3{margin:0 0 2px;font-size:14px}#inv aside p{margin:8px 0}#inv .baris{padding:4px 0;border-top:1px solid #ffffff1c}#inv .baris small{display:block;opacity:.65;font-size:10px}
+#inv .aksi{margin-top:6px;padding:9px;text-align:center;border-radius:7px;background:linear-gradient(#2f9bff,#1563d6);border:1px solid #9fe4ff;cursor:pointer}#inv .aksi.mati{opacity:.45}
 /* profil: baris dirapatkan supaya isi kotak tidak terpotong */
 #profil,#profil *{line-height:1.2!important}#profil .k{padding-top:.4em;padding-bottom:.4em}#profil h4{margin:0 0 .25em}#profil .r{padding:.2em 0}
 #chat{background:#080c13f7;border-right:1px solid #b4c6d933;font-family:Saira,system-ui,sans-serif}
