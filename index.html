@@ -2141,8 +2141,8 @@ function loop(now) {
 
   if (look.id === null) { const k = Math.exp(-4 * dt); look.x *= k; look.y *= k; }
   lookQ.setFromEuler(lookE.set(look.y, look.x, 0));
-  back.set(0, 3.2 + apiTurbo * 4, 11 + speed / 40 + apiTurbo * 11).multiplyScalar(stat.zoom).applyQuaternion(lookQ).applyQuaternion(ship.getWorldQuaternion(wq)).add(ship.getWorldPosition(wp));
-  cam.position.lerp(back, 1 - Math.exp(-8 * dt)); cam.up.lerp(up.set(0, 1, 0).applyQuaternion(wq), Math.min(1, dt * 6));
+  back.set(0, 3.2 + apiTurbo * .3, 10.5 + Math.min(1, speed / 220) * .8 + apiTurbo * .7).multiplyScalar(stat.zoom).applyQuaternion(lookQ).applyQuaternion(ship.getWorldQuaternion(wq));
+  (cam.userData.jarak ||= back.clone()).lerp(back, 1 - Math.exp(-8 * dt)); cam.position.copy(ship.getWorldPosition(wp)).add(cam.userData.jarak); cam.up.lerp(up.set(0, 1, 0).applyQuaternion(wq), Math.min(1, dt * 6));
   cam.lookAt(v.set(0, 1, -12).applyQuaternion(lookQ).applyQuaternion(wq).add(wp));
   if (near) { // kamera tidak boleh menembus tanah
     const out = cam.position.clone().sub(near.position), floor = surface(out.clone().normalize().applyQuaternion(near.quaternion.clone().invert()), near.seed) + 3;
@@ -2284,7 +2284,7 @@ function langkah(dt) {
   const kuat = halus(t / MASUK) * halus((LAMA - KELUAR + .8 - t) / .8);
   const lari = halus(t / MASUK) * halus((LAMA - .4 - t) / 1.8);
   // kamera tetap di belakang pesawat, mundur sedikit saat melesat
-  cam.position.set(0, 3.2 + apiTurbo * 1.5, 11 + apiTurbo * 7).multiplyScalar(stat.zoom).applyQuaternion(putar).add(ship.position);
+  cam.position.set(0, 3.2 + apiTurbo * .4, 11 + apiTurbo * 1.5).multiplyScalar(stat.zoom).applyQuaternion(putar).add(ship.position);
   cam.up.set(0, 1, 0).applyQuaternion(putar);
   cam.lookAt(lihat.set(0, 1, -12).applyQuaternion(putar).add(ship.position));
   cam.fov = (cam.aspect < 1 ? 95 : 70) + 18 * lari; cam.updateProjectionMatrix();
@@ -2662,7 +2662,7 @@ const bahanApi = (kuat, pudar, inti) => new THREE.ShaderMaterial({
   }`,
   transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
 });
-const apiLuar = bahanApi(.75, 1.1, 0), apiDalam = bahanApi(.95, 1.5, .95);
+const apiLuar = bahanApi(.75, 1.1, 0), apiDalam = bahanApi(.95, 1.5, .95), apiEkor = bahanApi(.8, .9, .45);
 const cahayaApi = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(dot), transparent: true, opacity: .6, blending: THREE.AdditiveBlending, depthWrite: false });
 function pasangApi(i) { apiWarna = [0xff6a2a, 0x2fa8ff, 0xa64cff, 0x2fa8ff, 0x3f8dff, 0xff2a40, 0xffc21c, 0xff2a55][i]; }
 function aturApi(dt, power) {
@@ -2672,10 +2672,12 @@ function aturApi(dt, power) {
   const p = apiDaya, t = apiTurbo, mulut = ship.userData.nozzles || [];
   waktuApi.value = performance.now() / 1000 % 600;
   const warna = ship.userData.ecl ? 0xa855ff : mulut.length && mulut[0][3] !== .3 ? 0x3fbfff : apiWarna;
-  apiLuar.uniforms.warna.value.set(warna); apiDalam.uniforms.warna.value.set(warna); cahayaApi.color.set(warna);
+  apiLuar.uniforms.warna.value.set(warna); apiDalam.uniforms.warna.value.set(warna); apiEkor.uniforms.warna.value.set(warna); cahayaApi.color.set(warna);
+  apiEkor.uniforms.kuat.value = .8 * t;
   while (apiGrup.children.length < mulut.length) {
     const g = new THREE.Group(), cahaya = new THREE.Sprite(cahayaApi);
-    g.add(new THREE.Mesh(bentukApi, apiLuar), new THREE.Mesh(bentukApi, apiDalam), cahaya); apiGrup.add(g);
+    const ekor = new THREE.Mesh(bentukApi, apiEkor); ekor.frustumCulled = false;
+    g.add(new THREE.Mesh(bentukApi, apiLuar), new THREE.Mesh(bentukApi, apiDalam), cahaya, ekor); apiGrup.add(g);
   }
   apiGrup.visible = true;
   const panjang = .8 + p * 2.2 + t * 8; // turbo: semburan panjang
@@ -2684,7 +2686,8 @@ function aturApi(dt, power) {
     const n = mulut[i]; g.visible = !!n && p > .02; if (!g.visible) return;
     const r = (n[3] || .3) * nyala, denyut = 1 + .03 * Math.sin(w * 31 + i * 2);
     g.position.set(n[0], n[1], n[2]);
-    const [luar, dalam, cahaya] = g.children;
+    const [luar, dalam, cahaya, ekor] = g.children;
+    ekor.visible = t > .03; ekor.scale.set(r * .45, r * .45, 4 + t * 34 * denyut);
     luar.scale.set(r, r, panjang * denyut); dalam.scale.set(r * .5, r * .5, panjang * .65 * denyut);
     cahaya.scale.setScalar(r * (3 + p + t * 2) * denyut); cahaya.position.z = .12;
   });
