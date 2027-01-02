@@ -2141,7 +2141,7 @@ function loop(now) {
 
   if (look.id === null) { const k = Math.exp(-4 * dt); look.x *= k; look.y *= k; }
   lookQ.setFromEuler(lookE.set(look.y, look.x, 0));
-  back.set(0, 3.2 + apiTurbo * .3, 10.5 + Math.min(1, speed / 220) * .8 + apiTurbo * .7).multiplyScalar(stat.zoom).applyQuaternion(lookQ).applyQuaternion(ship.getWorldQuaternion(wq));
+  back.set(0, 3.2 + apiTurbo * .9, 10.5 + Math.min(1, speed / 220) * .8 + apiTurbo * 3.7).multiplyScalar(stat.zoom).applyQuaternion(lookQ).applyQuaternion(ship.getWorldQuaternion(wq));
   (cam.userData.jarak ||= back.clone()).lerp(back, 1 - Math.exp(-8 * dt)); cam.position.copy(ship.getWorldPosition(wp)).add(cam.userData.jarak); cam.up.lerp(up.set(0, 1, 0).applyQuaternion(wq), Math.min(1, dt * 6));
   cam.lookAt(v.set(0, 1, -12).applyQuaternion(lookQ).applyQuaternion(wq).add(wp));
   if (near) { // kamera tidak boleh menembus tanah
@@ -2687,7 +2687,7 @@ function aturApi(dt, power) {
     const r = (n[3] || .3) * nyala, denyut = 1 + .03 * Math.sin(w * 31 + i * 2);
     g.position.set(n[0], n[1], n[2]);
     const [luar, dalam, cahaya, ekor] = g.children;
-    ekor.visible = t > .03; ekor.scale.set(r * .45, r * .45, 4 + t * 34 * denyut);
+    ekor.visible = t > .03; ekor.scale.set(r * .45, r * .45, 2 + t * 17 * denyut);
     luar.scale.set(r, r, panjang * denyut); dalam.scale.set(r * .5, r * .5, panjang * .65 * denyut);
     cahaya.scale.setScalar(r * (3 + p + t * 2) * denyut); cahaya.position.z = .12;
   });
